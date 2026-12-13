@@ -81,6 +81,7 @@ export function SubjectPage({ id, entryUid }: { id: number; entryUid: number }) 
 
 function Loaded({ home, tab, setTab }: { home: SubjectHome; tab: Tab; setTab: (t: Tab) => void }) {
   const s = home.subject;
+  const [prefs] = usePrefs();
   const libInterest = useMyInterest(s.id);
   const interest = home.interest ?? libInterest;
   const episodic = isEpisodic(s.type);
@@ -93,7 +94,7 @@ function Loaded({ home, tab, setTab }: { home: SubjectHome; tab: Tab; setTab: (t
     { key: "characters", label: "角色", count: home.characters.length || undefined, show: home.characters.length > 0 },
     { key: "staff", label: "制作", show: home.staff.length > 0 },
     { key: "relations", label: "关联", count: home.relations.length + home.recs.length || undefined, show: home.relations.length + home.recs.length > 0 },
-    { key: "comments", label: "吐槽", show: home.rich },
+    { key: "comments", label: "吐槽", show: home.rich && !prefs.hideComments },
   ];
   const current = tabs.find((t) => t.key === tab && t.show) ? tab : "overview";
 
@@ -324,6 +325,7 @@ function Overview({
   goTab: (t: Tab) => void;
 }) {
   const s = home.subject;
+  const [prefs] = usePrefs();
   const [allInfo, setAllInfo] = useState(false);
   const info = allInfo ? s.infobox : s.infobox.slice(0, 12);
   const { user } = useAuthUser();
@@ -401,7 +403,7 @@ function Overview({
           </div>
         </div>
       )}
-      {home.comments.length > 0 && (
+      {!prefs.hideComments && home.comments.length > 0 && (
         <div>
           <SectionTitle action={<TabLink onClick={() => goTab("comments")}>更多吐槽</TabLink>}>吐槽</SectionTitle>
           <div className="grid gap-x-8 md:grid-cols-2">

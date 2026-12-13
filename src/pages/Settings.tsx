@@ -393,6 +393,9 @@ function PrefsSection() {
         <Row label="模糊 R18 封面">
           <Switch checked={prefs.blurNsfw} onCheckedChange={(v) => setPrefs({ blurNsfw: v })} />
         </Row>
+        <Row label="屏蔽其他人的吐槽" desc="条目页不再显示吐槽箱和日志评论；你自己的短评仍可查看和编辑">
+          <Switch checked={prefs.hideComments} onCheckedChange={(v) => setPrefs({ hideComments: v })} />
+        </Row>
         <Row label="侧边栏收起为图标">
           <Switch checked={prefs.sidebarCollapsed} onCheckedChange={(v) => setPrefs({ sidebarCollapsed: v })} />
         </Row>

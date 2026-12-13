@@ -8,6 +8,8 @@ export interface Prefs {
   defaultPrivate: boolean;
   /** R18 封面模糊 */
   blurNsfw: boolean;
+  /** 屏蔽其他人的吐槽（条目页不显示吐槽箱与日志评论，也不请求） */
+  hideComments: boolean;
   /** 侧边栏收起为图标栏 */
   sidebarCollapsed: boolean;
   /** 收藏页视图 */
@@ -21,6 +23,7 @@ const KEY = "prefs.v3";
 const DEFAULTS: Prefs = {
   defaultPrivate: true,
   blurNsfw: true,
+  hideComments: false,
   sidebarCollapsed: false,
   libraryView: "grid",
   librarySort: "updated",
