@@ -494,7 +494,7 @@ function MyNotes({ s, interest }: { s: SubjectDetail; interest: Interest }) {
           value={tags}
           onChange={(e) => setTags(e.target.value)}
           placeholder="我的标签，空格分隔"
-          className="h-8 flex-1 rounded-md border bg-background px-2.5 text-[13px] outline-none focus:border-primary/50"
+          className="h-8 flex-1 rounded-md border bg-background px-2.5 text-[13px]"
         />
         <Button
           size="sm"

@@ -175,7 +175,7 @@ function MyLibrary() {
               value={kw}
               onChange={(e) => setKw(e.target.value)}
               placeholder="查找收藏"
-              className="h-8 w-full rounded-lg border bg-card pr-7 pl-8 text-[13px] outline-none focus:border-primary/50"
+              className="h-8 w-full rounded-lg border bg-card pr-7 pl-8 text-[13px]"
             />
             {kw && (
               <button

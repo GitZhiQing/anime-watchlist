@@ -39,7 +39,7 @@ export function LightboxHost() {
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onClick={close}
-          className="fixed inset-0 z-50 flex items-center justify-center p-10 outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:fade-in-0"
+          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center p-10 outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=open]:fade-in-0"
         >
           <DialogPrimitive.Title className="sr-only">{state?.alt || "图片"}</DialogPrimitive.Title>
           {state && (
@@ -47,7 +47,7 @@ export function LightboxHost() {
               src={state.src}
               alt={state.alt}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+              className="max-h-full max-w-full cursor-default rounded-lg object-contain shadow-2xl"
             />
           )}
           <button

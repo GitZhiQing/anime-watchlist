@@ -143,16 +143,18 @@ export function CommandPalette() {
           }}
         >
           <DialogPrimitive.Title className="sr-only">搜索</DialogPrimitive.Title>
-          <div className="flex items-center gap-3 border-b px-4">
-            <Search className="size-4.5 text-muted-foreground" />
+          <div className="relative border-b p-1.5">
+            <Search className="pointer-events-none absolute top-1/2 left-5 size-4.5 -translate-y-1/2 text-muted-foreground" />
             <input
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="搜索动画、书籍、游戏，或我的收藏…"
-              className="h-13 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70"
+              className="h-10 w-full rounded-lg bg-transparent pr-10 pl-10 text-[15px] placeholder:text-muted-foreground/70"
             />
-            {remote.isFetching && <Loader2 className="size-4 animate-spin text-muted-foreground" />}
+            {remote.isFetching && (
+              <Loader2 className="absolute top-1/2 right-5 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            )}
           </div>
           <div ref={listRef} className="flex-1 overflow-y-auto p-2">
             {items.map((it, i) => {

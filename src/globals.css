@@ -189,6 +189,48 @@
     outline-offset: 2px;
   }
 
+  /*
+   * 可点击元素悬浮显示手指光标（全应用统一，新组件无需逐个加 cursor-pointer）。
+   * 覆盖：原生按钮/链接/可点 label、下拉框与复选/单选/开关/滑块，以及 radix 渲染的
+   * 菜单项、分段控件（role=tab）、评分星（role=radio）、开关（role=switch）等交互角色。
+   * 禁用态改为 not-allowed（带 pointer-events:none 的禁用按钮光标由父级决定，即普通箭头）；
+   * 右键菜单触发区（整张卡片的包裹层）不算可点击，不加。
+   * 新增「非 button/a 却可点」的元素时，请改用 button 或加 role，而不是手写 cursor-pointer。
+   */
+  button,
+  a[href],
+  summary,
+  select,
+  /* 包着开关/复选框的整行 label 点哪都能切换；文本输入框的 label 不算 */
+  label:has(> input[type="checkbox"], > input[type="radio"], > button),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  input[type="color"],
+  input[type="file"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  [role="button"],
+  [role="tab"],
+  [role="radio"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="option"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  [aria-disabled="true"],
+  [data-disabled] {
+    cursor: not-allowed;
+  }
+
   * {
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent)
@@ -213,6 +255,35 @@
   *::-webkit-scrollbar-corner {
     background: transparent;
   }
+}
+
+/*
+ * 输入框焦点：2px 实线边框（全应用统一）。
+ * - 用 outline 而非 border：outline 不参与布局，聚焦时尺寸零变化
+ * - outline-offset: -2px 把线内收到边框盒内、正好盖住原 1px 边框：不外溢、不被父级 overflow 裁切、不压相邻元素
+ * - 故意不放进 @layer：非分层样式优先于 Tailwind utilities，组件上的 outline-none 等类无法覆盖，保证所有输入框一致
+ */
+:where(
+    input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"],
+        [type="hidden"],
+        [type="button"],
+        [type="submit"],
+        [type="reset"],
+        [type="image"]
+      ),
+    textarea,
+    select
+  ):focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+:where(input, textarea, select)[aria-invalid="true"]:focus {
+  outline-color: var(--destructive);
 }
 
 @utility scrollbar-none {

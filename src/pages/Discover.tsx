@@ -76,7 +76,7 @@ export function DiscoverPage({
             if (!e.target.value) setSearch(null);
           }}
           placeholder="搜索动画、书籍、游戏、音乐、三次元…（回车搜索）"
-          className="h-12 w-full rounded-xl border bg-card pr-12 pl-11 text-[15px] shadow-sm transition-colors outline-none placeholder:text-muted-foreground/70 focus:border-primary/50 focus:ring-4 focus:ring-primary/10"
+          className="h-12 w-full rounded-xl border bg-card pr-12 pl-11 text-[15px] shadow-sm transition-colors placeholder:text-muted-foreground/70"
         />
         {input && (
           <button
@@ -416,7 +416,7 @@ function YearInput({
       onChange={(e) => setText(e.target.value.replace(/\D/g, ""))}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && commit()}
-      className="h-7 w-16 rounded-md border bg-background px-2 text-center text-sm tabular-nums outline-none focus:border-primary/50"
+      className="h-7 w-16 rounded-md border bg-background px-2 text-center text-sm tabular-nums"
     />
   );
 }
