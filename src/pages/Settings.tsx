@@ -713,7 +713,7 @@ function AboutSection() {
     <Block id="about" title="关于">
       <div className="rounded-xl border bg-card p-5">
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="" className="size-12 rounded-xl" />
+          <img src="/logo.svg" alt="" className="size-14" />
           <div>
             <div className="font-semibold">追番计划</div>
             <div className="text-xs text-muted-foreground">v{import.meta.env.VITE_APP_VERSION} · 基于 Bangumi API 的追番桌面应用</div>

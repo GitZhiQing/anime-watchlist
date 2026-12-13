@@ -186,14 +186,15 @@ export function Sidebar() {
 
 function LogoTile({ className }: { className?: string }) {
   return (
-    <span
-      data-tauri-drag-region
-      className={cn(
-        "flex size-[28px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-black/5 ring-inset dark:ring-white/10",
-        className,
-      )}
-    >
-      <img src="/logo.png" alt="" draggable={false} className="size-full scale-[1.45] object-contain" data-tauri-drag-region />
+    <span data-tauri-drag-region className={cn("flex size-[28px] shrink-0", className)}>
+      {/* 28px 用小尺寸专用版 logo-small.png（去进度条、电视放大、天线加粗），比缩小完整版清晰 */}
+      <img
+        src="/logo-small.png"
+        alt=""
+        draggable={false}
+        className="size-full"
+        data-tauri-drag-region
+      />
     </span>
   );
 }
