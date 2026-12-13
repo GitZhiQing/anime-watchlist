@@ -39,8 +39,6 @@
 
 <p align="center"><img src="image/README/stats.webp" alt="统计" width="800" /></p>
 
-> 截图使用内置演示模式：条目与封面为真实 Bangumi 数据，用户与观看进度为虚构。
-
 ## 下载
 
 到 [Releases](https://github.com/GitZhiQing/anime-watchlist/releases) 下载便携版压缩包，解压即可运行，无需安装。
@@ -50,16 +48,6 @@
 1. 在 [Bangumi 开发者平台](https://bgm.tv/dev/app) 创建应用（类型选「应用」，不勾选跨域请求），得到 App ID 与 App Secret
 2. 启动应用 →「设置」→ 填入凭据
 3. 点击登录，浏览器授权后自动回到应用
-
-## 快捷键
-
-| 按键 | 作用 |
-| --- | --- |
-| `Ctrl K` / `/` | 全局搜索 |
-| `Ctrl 1` – `Ctrl 5` | 切换页面 |
-| `Ctrl B` | 收起 / 展开侧边栏 |
-| `Alt ←` / 鼠标侧键 | 后退 |
-| `Esc` | 关闭详情页 |
 
 ## 开发
 
