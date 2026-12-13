@@ -7,25 +7,26 @@
     "core:default",
     "opener:default",
     {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://api.bgm.tv/*" },
+        { "url": "https://bgm.tv/*" },
+        { "url": "https://next.bgm.tv/*" },
+        { "url": "https://lain.bgm.tv/*" }
+      ]
+    },
+    {
       "identifier": "opener:allow-open-path",
       "allow": [{ "path": "**" }]
     },
     "store:default",
     "dialog:default",
-    {
-      "identifier": "http:default",
-      "allow": [
-        { "url": "https://api.bgm.tv/*" },
-        { "url": "https://bgm.tv/*" },
-        { "url": "https://lain.bgm.tv/*" },
-        { "url": "https://next.bgm.tv/*" }
-      ]
-    },
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-unmaximize",
     "core:window:allow-is-maximized",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "core:window:allow-destroy"
   ]
 }

@@ -1,13 +1,15 @@
 // 追番计划 - Tauri 后端
-// 注册 store / http / opener / window-state 插件，提供 OAuth 本地回环服务器命令、
-// 备份文件读写命令与封面代理协议（cover://，磁盘缓存 + 复用代理配置取图）。
+// 注册 store / opener / dialog / window-state 插件，提供 OAuth 本地回环服务器命令、
+// 备份文件读写命令、常驻 HTTP 客户端（net.rs：api_request 等）与封面代理协议
+// （cover://，磁盘缓存 + 复用常驻客户端取图）。
+
+mod net;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 use tauri::{Emitter, Manager, State};
-use tauri_plugin_http::reqwest;
 
 // 回调端口范围：默认从 7359 起逐个尝试到 7369，找到首个可用端口。
 // Bangumi 换 token 时校验的 redirect_uri 等于授权时用的动态值（与后台登记无关，
@@ -338,44 +340,12 @@ fn read_text_file(path: String) -> Result<String, String> {
 
 // ===== 封面代理协议（cover://）=====
 // WebView 的 <img> 直连 lain.bgm.tv：不经 Rust 侧代理（代理用户封面裂图）、无跨会话缓存。
-// 本协议把封面取图收口到 Rust：磁盘缓存命中直接回包；miss 经 tauri-plugin-http 的
-// reqwest 取图（复用 store 中的代理配置）→ 落盘 → 回包。仅放行 lain.bgm.tv（防 SSRF）。
+// 本协议把封面取图收口到 Rust：磁盘缓存命中直接回包；miss 经常驻 HTTP 客户端（net.rs，
+// 共享连接池与代理配置）取图 → 落盘 → 回包。仅放行 lain.bgm.tv（防 SSRF）。
 
 /// 缓存总量上限 / 淘汰低水位（字节）：超上限按 mtime 从旧到新删至低水位
 const COVER_CACHE_MAX: u64 = 200 * 1024 * 1024;
 const COVER_CACHE_LOW: u64 = 150 * 1024 * 1024;
-
-/// store 落盘的代理配置（与前端 ProxyConfig 同构）
-#[derive(serde::Deserialize)]
-struct ProxyCfg {
-    url: String,
-    #[serde(default)]
-    username: Option<String>,
-    #[serde(default)]
-    password: Option<String>,
-}
-
-/// 读取代理配置：直接解析 store 的 config.json（兼容 data/config 两个基准目录，
-/// 规避 store 插件 Rust API 版本漂移；文件很小，每次请求读取开销可忽略）。
-fn read_proxy_cfg(app: &tauri::AppHandle) -> Option<ProxyCfg> {
-    for base in [app.path().app_data_dir(), app.path().app_config_dir()] {
-        let Ok(base) = base else { continue };
-        let Ok(text) = std::fs::read_to_string(base.join("config.json")) else {
-            continue;
-        };
-        let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) else {
-            continue;
-        };
-        if let Some(cfg) = json.get("proxy").filter(|v| v.is_object()) {
-            if let Ok(cfg) = serde_json::from_value::<ProxyCfg>(cfg.clone()) {
-                if !cfg.url.is_empty() {
-                    return Some(cfg);
-                }
-            }
-        }
-    }
-    None
-}
 
 /// FNV-1a 64 位哈希做缓存键（进程内稳定即可，无密码学需求，零新增依赖）
 fn fnv1a64(s: &str) -> u64 {
@@ -480,21 +450,14 @@ async fn handle_cover(
         }
     }
 
-    // miss → 经插件 HTTP 栈取图（复用代理配置），成功后 tmp+rename 落盘再回包
-    let mut builder = reqwest::Client::builder().timeout(Duration::from_secs(30));
-    if let Some(cfg) = read_proxy_cfg(&app) {
-        if let Ok(proxy) = reqwest::Proxy::all(&cfg.url) {
-            let proxy = match (cfg.username, cfg.password) {
-                (Some(u), Some(p)) => proxy.basic_auth(&u, &p),
-                _ => proxy,
-            };
-            builder = builder.proxy(proxy);
-        }
-    }
-    let Ok(client) = builder.build() else {
-        return not_found();
-    };
-    let Ok(resp) = client.get(&url).send().await else {
+    // miss → 经常驻客户端取图（共享连接池与代理配置），成功后 tmp+rename 落盘再回包
+    let client = app.state::<net::NetState>().inner().client();
+    let Ok(resp) = client
+        .get(&url)
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await
+    else {
         return not_found();
     };
     if !resp.status().is_success() {
@@ -527,6 +490,10 @@ pub fn run() {
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage::<OauthState>(Mutex::new(None))
         .setup(|app| {
+            // 常驻 HTTP 客户端（读取已存代理配置）+ 启动预热连接
+            let state: net::NetState = Arc::new(net::Net::new(app.handle()));
+            app.manage(state.clone());
+            net::warm_up(state);
             // 启动时后台做一次封面缓存淘汰（超限才动作，通常瞬时返回）
             let handle = app.handle().clone();
             tauri::async_runtime::spawn_blocking(move || prune_cover_cache(&handle));
@@ -543,7 +510,11 @@ pub fn run() {
             start_oauth_server,
             stop_oauth_server,
             write_text_file,
-            read_text_file
+            read_text_file,
+            net::api_request,
+            net::api_cancel,
+            net::net_set_proxy,
+            net::net_test_proxy
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
