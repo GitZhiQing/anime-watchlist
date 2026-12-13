@@ -6,6 +6,7 @@
 // 后台请求（批量预取剧集、悬停预取）经闸门排队——无前台请求时并发 3，
 // 有前台请求在途时收紧到 1（让路但不饿死）。
 import { invoke } from "@tauri-apps/api/core";
+import { demoRespond, isDemo } from "@/lib/demo";
 
 export interface HttpResponse {
   status: number;
@@ -86,6 +87,8 @@ async function send(req: HttpRequest): Promise<HttpResponse> {
 }
 
 export async function httpRequest(req: HttpRequest): Promise<HttpResponse> {
+  // 演示模式：真实公开数据 + 虚构用户进度（见 lib/demo）
+  if (isDemo()) return demoRespond(req, send);
   if (req.background) {
     await acquireBackground();
     try {

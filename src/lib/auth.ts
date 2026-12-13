@@ -42,6 +42,11 @@ export interface AuthInitResult {
  * - store 损坏（有 user 无 token）→ 清登录态。
  */
 export async function initAuth(): Promise<AuthInitResult> {
+  // 演示模式：使用虚构用户，不读取/刷新真实凭据
+  if (import.meta.env.DEV && localStorage.getItem("aw-demo") === "1") {
+    const { DEMO_USER } = await import("@/lib/demo/data");
+    return { user: DEMO_USER, needsReLogin: false };
+  }
   const user = await getStore<BgmUser>(StoreKeys.user);
   if (!user) return { user: null, needsReLogin: false };
 
