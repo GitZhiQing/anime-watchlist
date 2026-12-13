@@ -8,21 +8,54 @@
 |---|---|---|---|
 | **v0 官方 API** | `https://api.bgm.tv` | `Authorization: Bearer <access_token>`（仅 `/calendar` 公开） | 搜索、条目详情、收藏 CRUD、剧集、用户资料 |
 | **OAuth 2.0** | `https://bgm.tv` | client_id / client_secret + 授权码 | v0 的认证前提：授权页跳转、code 换 token、refresh_token 刷新 |
-| **p1 私有 API** | `https://next.bgm.tv` | 无（热度榜等公开接口） | 收藏页空态「热门条目」热度榜；详情页条目扩展（角色/关联/推荐） |
+| **p1 私有 API** | `https://next.bgm.tv` | **可选 Bearer**（与 v0 同一个 OAuth token；带上即返回个人数据） | 在看列表（富数据）、条目详情聚合、剧集逐集状态、每周放送、热门、角色/人物 |
 | 图片 CDN | `https://lain.bgm.tv` | 无 | 条目封面 / 头像（API 响应返回 URL，`<img>` 直载，**不经 fetch**） |
 
+## 2026-12-13 重新调研结论（v3 重设计的依据）
+
+以官方 v0 OpenAPI（`bangumi/api` master）+ p1 线上规范（`https://next.bgm.tv/p1/openapi.json`，版本 `2026-12-07`）为准，并用真实账号**只读**实测。旧文档中以下说法已过时：
+
+| 旧结论 | 实际情况 | 本应用的用法 |
+|---|---|---|
+| p1 用户数据需网页登录态，v0 token 返回 401 | p1 安全方案已含 **OAuth2**（scope 与 v0 同源），带 v0 的 Bearer 访问 `/p1/collections/subjects`、`/p1/me` 实测 200 | p1 请求一律 `auth:"optional"`：有 token 就带；被拒时匿名重试，**绝不因 p1 清登录态** |
+| 无法读取逐集观看状态 | v0 有 `GET /v0/users/-/collections/{id}/episodes`（limit ≤1000，返回每话 `type` 0/1/2/3）；p1 `/p1/subjects/{id}/episodes` 带 token 时每话含 `collection.status` | 进度卡「下一话 / 落后几话」、剧集格子按真实逐集状态渲染 |
+| 只能逐话 PUT 标记 | v0 `PATCH /v0/users/-/collections/{id}/episodes` `{episode_id:[…], type}` **批量**标记，服务端同时重算完成度 | 「看到这里」一次请求；撤销同样批量 |
+| 详情要拼 6+ 个请求 | p1 `GET /p1/subjects/{id}/home` 一次返回：条目（含 `airtime.weekday`）+ 我的收藏 `interest` + 前 100 话（含逐集状态）+ 角色/CV + 制作人员 + 关联 + 推荐 + 吐槽 10 条 + 评论 5 篇 | 详情页单请求；超过 100 话再全量拉剧集 |
+| 收藏列表按 5 类型分别分页（limit 50） | v0 不传 `subject_type`/`type` 即返回**全部收藏**，按 `updated_at` 倒序；文档写 limit 最大 50，**实测接受 100** | 收藏全集 = 一条分页流（151 条 = 2 个请求，约 1.6KB/条） |
+| 搜索只能按匹配度 | v0 搜索 `sort` 支持 `match/heat/rank/score`，`filter` 另有 `meta_tags`（可 `-` 排除）、`rating_count`、`rank` | 发现页搜索提供「最匹配/最多收藏/排名/评分」 |
+
+其他可用但暂未接入：p1 `/p1/collections/subjects?since=`（增量同步）、`/p1/notify/events`（SSE 通知）、`/p1/timeline`、`/p1/me/friends/subject-collections`（好友动态）、`/p1/subjects/{id}/reviews`、`/p1/episodes/{id}/comments`（单话讨论）。
+
+仍然**没有**「删除条目收藏」端点（v0 与 p1 均无），应用内只提供「在 Bangumi 管理/删除」外链。
+
 > - 运行时还有一个**本地**回环服务器（`http://localhost:7359-7369/callback`，Rust tiny_http）接收 OAuth 回调，不是外部服务。
-> - 所有 HTTP 请求域名必须在 `src-tauri/capabilities/default.json` 的 `http:default` 白名单内，上述 4 个域名均已登记。**新增域名需同步更新白名单**，否则运行时被 Tauri ACL 拒绝。
+> - 所有 HTTP 请求域名必须在 `src-tauri/src/net.rs` 的 `ALLOWED_HOSTS` 白名单内（上述 4 个域名均已登记），**新增域名需同步更新**，否则 `api_request` 直接拒绝。
 
 ---
 
 ## 通用约定（HTTP 客户端）
 
-所有对 v0 / OAuth / p1 的请求统一走 `src/lib/bgm.ts` 的 `bgmRequest`（p1 以完整 URL 复用同一封装）。
+所有对 v0 / OAuth / p1 的请求统一走 `src/lib/bgm.ts` 的 `bgmRequest`（p1 以完整 URL 复用同一封装），底层经 `src/lib/http.ts` → Rust 命令 `api_request`（`src-tauri/src/net.rs`）。
 
-### 必须使用 `@tauri-apps/plugin-http`
+### 传输层：Rust 常驻客户端（2026-12 起，取代 `@tauri-apps/plugin-http`）
 
-Bangumi 要求所有请求带自定义 User-Agent，而 WebView 内的 `fetch` 无法设置 UA，故全部请求走 plugin-http（Rust 侧 reqwest），同时绕过 WebView CORS。**禁止改用浏览器原生 fetch**。
+WebView 内的 `fetch` 无法设置 User-Agent 且受 CORS 限制，所以请求必须由 Rust 发出。旧版用 `tauri-plugin-http`，但它**每次请求都新建 reqwest Client**（连接池随请求销毁），并且不发 `Accept-Encoding`。实测（经 HTTP 代理）：
+
+| 请求 | 插件 fetch | 常驻客户端（连接复用 + 压缩） |
+|---|---|---|
+| 写操作 POST 收藏 | 436ms | 270ms |
+| 条目详情 home（150KB → br 27KB） | 771ms | 320~440ms |
+| 收藏全集一页（158KB → br 42KB） | 695ms | 340~370ms |
+
+现在的 `net.rs`：
+- 进程内常驻一个 `reqwest::Client`：连接池 + keep-alive + HTTP/2（Bangumi 三个域名均协商为 h2）+ gzip/brotli/deflate 自动解压；启动时预热到 `api.bgm.tv` / `next.bgm.tv` 的连接
+- `api_request` 一次 IPC 往返返回 `{status, body}`；可带 `id`，前端 `AbortSignal` 触发 `api_cancel` 真取消
+- 只放行 `api.bgm.tv` / `bgm.tv` / `next.bgm.tv` / `lain.bgm.tv`（https），防 SSRF；不再需要 `http:default` capability
+- 封面协议 `cover://` 取图复用同一客户端
+- 开发构建会在终端打印每个请求的状态码、耗时、协议版本与正文大小（`[net] 200 320ms HTTP/2.0 …`）
+- 错误（连接/超时/取消）以字符串返回，前端包装为 `NetworkError`——**不是**服务端拒绝，不清登录态
+
+**注意 gzip 的坑**：v0 收藏列表对 `Accept-Encoding: gzip` 偶发 1.4s+ 的服务端压缩耗时，br 稳定 ~330ms；reqwest 同时声明 `gzip, deflate, br` 时服务端选 br。勿关闭 brotli。
 
 ### User-Agent（必带）
 
@@ -30,17 +63,24 @@ Bangumi 要求所有请求带自定义 User-Agent，而 WebView 内的 `fetch` �
 GitZhiQing/anime-watchlist/<version> (https://github.com/GitZhiQing/anime-watchlist)
 ```
 
-版本号来自 `src/lib/bgm.ts` 的 `USER_AGENT` 常量，随发布流程自动同步（见 `dev/release.md`）。
+前端请求显式携带 `src/lib/bgm.ts` 的 `USER_AGENT`（发版脚本自动同步版本号）；Rust 自发请求（封面、预热）用 `net.rs` 的 `USER_AGENT`，版本号编译期取 `CARGO_PKG_VERSION`（Cargo.toml 同样由发版脚本同步）。
+
+### 不发 `Origin` 头
+
+Bangumi 旧站 `POST https://bgm.tv/oauth/access_token` 对**跨源 Origin** 直接返回 **403 空响应**（2026-11-28 实测）。旧版 `tauri-plugin-http` 会自动注入 `Origin: <webview 源>`，需 `unsafe-headers` + 空值 Origin 抑制。现在的 Rust 客户端不会注入 Origin（2026-12-13 实测：同一个假 code 换 token 返回 `400 invalid_client`，不再是 403），前端仍保留 `NO_ORIGIN` 约定（空值头在 Rust 侧被跳过）作为防御。**若将来改回插件，必须恢复抑制。**
+
+### 请求优先级
+
+`lib/http.ts` 区分前台/后台请求：默认前台（用户点击的写操作、打开的详情页）立即发出；`background: true`（追番页批量预取剧集）走闸门，无前台请求时并发 3，有前台请求在途时收紧到 1。
 
 ### 统一请求行为（`bgmRequest`）
 
 - `path` 不以 `http` 开头时自动拼 `API_BASE`；p1 等完整 URL 直接透传
 - query 参数自动过滤 `undefined` / `null`
 - 非 GET 且有 body → 自动加 `Content-Type: application/json`
-- 响应统一先 `res.text()` 再解析，**空 body（204）返回 `undefined`**；**非空但非 JSON（如代理注入页面）抛 `BgmError`**——不能静默归为 undefined（会破坏「204 空」语义并让调用方拿到无上下文的解引用错误）
+- **空 body（204）返回 `undefined`**；**非空但非 JSON（如代理注入页面）抛 `BgmError`**
 - 失败抛 `BgmError`（携带 status，message 取服务端 `description`）；认证已失效抛 `AuthExpiredError`（其子类）
-- 超时两层：`connectTimeout` 连接建立阶段（API 15s / OAuth 换 token 10s / 代理测试 8s）+ 整体超时 `AbortSignal.timeout`（API 30s / OAuth 20s / 代理测试 12s，经 plugin-http `fetch_cancel` 真取消 Rust 侧请求；超时为普通错误，不清登录态）
-- 缓存（TanStack Query，`src/lib/queries.ts`）：条目详情 `staleTime` 30min，收藏列表 1min，mutation 成功后失效
+- 超时：连接建立 15s（Rust 客户端级）+ 整体超时（API 30s / OAuth 20s / 代理测试 12s）；超时为普通错误，不清登录态
 
 ### 401 自动刷新与登录态
 
@@ -52,10 +92,10 @@ GitZhiQing/anime-watchlist/<version> (https://github.com/GitZhiQing/anime-watchl
 
 ### HTTP 代理（可选）
 
-- `src/lib/proxy.ts` 把 store 中的配置（地址必填 + 可选 Basic 认证）转成 plugin-http 的 `{ all: { url, basicAuth? } }`，注入**所有** Bangumi 请求（API / OAuth / 测试探针共用）
-- 内存缓存，保存新配置后调用 `invalidateProxyCache()`
-- 「测试连接」探针：`GET https://api.bgm.tv/v0/search/null?limit=1`，状态码 < 500 即链路可用
-- 封面 / 头像图片走 WebView `<img>`，**不经此代理**
+- 代理在 Rust 常驻客户端里生效：启动时 `net.rs` 直接读 store 落盘的 `config.json` 的 `proxy` 键；设置页保存后 `activateProxy` → `net_set_proxy` 重建客户端（新连接池）并预热，立即生效
+- 支持 `http://` / `https://` / `socks5://`，可选 Basic 认证；未配置代理时**显式直连**（不读系统代理环境变量）
+- 「测试连接」用独立临时客户端探测 `GET /v0/me`（不带凭据，稳定 401），状态码 < 500 即链路可用，不影响正在使用的连接
+- 封面 / 头像图片经 `cover://` 协议同样走代理
 
 ---
 
@@ -130,21 +170,34 @@ token 响应：
 
 ## v0 官方 API（api.bgm.tv）
 
-### 在用端点总表（11 个）
+### 在用端点总表（v3，封装见 `src/lib/api.ts`，写操作一律走 v0）
 
-| # | 方法 | 路径 | 用途 | 认证 | 本应用封装 |
-|---|---|---|---|---|---|
-| 1 | GET | `/v0/me` | 当前用户资料 | Bearer | `getMe` |
-| 2 | GET | `/calendar` | 每日放送（日历） | **公开** | `getCalendar` |
-| 3 | POST | `/v0/search/subjects` | 条目搜索 | Bearer | `searchSubjects` |
-| 4 | GET | `/v0/subjects/{subject_id}` | 条目完整详情 | Bearer | `getSubject` |
-| 5 | GET | `/v0/subjects` | 条目列表（按年月查季度新番） | **公开** | `getSubjectsByMonth` / `getSeasonSubjects` |
-| 6 | GET | `/v0/users/{username}/collections` | 收藏列表（分页） | Bearer | `getUserCollections` / `getAllUserCollections` |
-| 7 | GET | `/v0/users/{username}/collections/{subject_id}` | 单条收藏状态 | Bearer | `getUserCollection` |
-| 8 | POST | `/v0/users/-/collections/{subject_id}` | 新增收藏 | Bearer | `setCollection` |
-| 9 | PATCH | `/v0/users/-/collections/{subject_id}` | 修改收藏（夹 / 进度 / 评分） | Bearer | `patchCollection` |
-| 10 | GET | `/v0/episodes` | 条目剧集列表（分页） | Bearer | `getEpisodes` |
-| 11 | PUT | `/v0/users/-/collections/-/episodes/{episode_id}` | 标记单话看过 / 未看 | Bearer | `setEpisodeWatched` |
+| 方法 | 路径 | 用途 | 认证 | 封装 |
+|---|---|---|---|---|
+| GET | `/v0/me` | 当前用户 | Bearer | `getMe`（bgm.ts） |
+| GET | `/v0/users/{username}/collections?limit=100` | 收藏全集（全类型/全状态，更新时间倒序） | Bearer | `fetchLibrary` |
+| POST | `/v0/users/-/collections/{id}` | 新增或修改收藏（状态/评分/短评/标签/私密/书籍进度） | Bearer | `saveCollection` / `postCollection` |
+| PATCH | `/v0/users/-/collections/{id}` | 修改已存在收藏（备份恢复用） | Bearer | `patchCollection` |
+| PATCH | `/v0/users/-/collections/{id}/episodes` | **批量**标记剧集 | Bearer | `setEpisodesStatus` |
+| GET | `/v0/users/-/collections/{id}/episodes` | 逐集状态（p1 失败时的回退） | Bearer | `fetchEpisodes` 回退分支 |
+| GET | `/v0/episodes` | 公开剧集列表（未收藏条目回退） | 公开 | 同上 |
+| GET | `/v0/subjects/{id}` | 条目详情（p1 home 失败回退） | 可选 | `fetchSubjectHome` 回退分支 |
+| GET | `/v0/subjects?type&year&month` | 季度新番（3 个月并行翻页，默认 sort=date） | 公开 | `fetchSeason` |
+| GET | `/v0/subjects?type&sort=rank` | 排行榜 | 公开 | `fetchRanking` |
+| POST | `/v0/search/subjects` | 搜索（sort: match/heat/rank/score） | 可选 | `searchSubjects` / `quickSearch` |
+| GET | `/calendar` | 每周放送（p1 失败回退） | 公开 | `fetchCalendar` 回退分支 |
+| GET | `/p1/collections/subjects?type=3` | 在看（完整条目 + `airtime` + `interest`） | Bearer | `fetchWatchingP1` |
+| GET | `/p1/subjects/{id}/home` | 详情聚合 | 可选 | `fetchSubjectHome` |
+| GET | `/p1/subjects/{id}/episodes` | 全部剧集 + 逐集状态 | 可选 | `fetchEpisodes` |
+| GET | `/p1/subjects/{id}/comments` | 吐槽箱分页 | 公开 | `fetchComments` |
+| GET | `/p1/calendar` | 每周放送（含 `watchers` 在看人数） | 公开 | `fetchCalendar` |
+| GET | `/p1/trending/subjects` | 热门 | 公开 | `fetchTrending` |
+| GET | `/p1/characters/{id}`、`/casts` | 角色 + 出演 | 公开 | `fetchCharacter` / `fetchCharacterCasts` |
+| GET | `/p1/persons/{id}`、`/casts`、`/works` | 人物 + 配音角色 + 参与作品 | 公开 | `fetchPerson` / `fetchPersonCasts` / `fetchPersonWorks` |
+
+> p1 形状注意：`/p1/persons/{id}/casts` 的主角/配角在 `relations[].type`；`character.role` 是**角色种类**（角色/机体/舰船/组织），不要当主配角显示。`/p1/subjects/{id}/home` 的 `episodes` 最多 100 条（航海王 1155 话实测只给前 100）。
+
+（以下为 v2 时期的端点细节记录，仍可作行为参考。）
 
 > 路径中的 `-` 代表「当前认证用户」，本应用一律用 `/v0/users/-/…`，不写死 username。
 
@@ -256,7 +309,7 @@ body：`{ "type": 2 }` 看过 / `{ "type": 0 }` 未收藏。
 | 项 | 说明 |
 |---|---|
 | 域名 | `https://next.bgm.tv`（与 v0 的 `https://api.bgm.tv` 并存） |
-| 鉴权 | 热度榜等公开接口**无需鉴权**；用户私有数据接口需 Web 登录态（v0 的 Bearer token 在 p1 上返回 401） |
+| 鉴权 | 公开接口无需鉴权；用户私有数据接口支持 Cookie 会话**或 OAuth2 Bearer**（2026-12 规范已列 OAuth2，v0 token 实测可用；旧版文档「返回 401」已过时） |
 | 字段风格 | **camelCase**（`nameCN` / `metaTags`），与 v0 的 snake_case 不同，接入需映射 |
 | 发现途径 | 第三方客户端仓库记录的私有接口文档 + 生成的 p1 OpenAPI 规范（见文末「原始文档」） |
 
@@ -422,12 +475,15 @@ Web 端「近期注目」榜（`bangumi.tv/anime/browser/?sort=trends`）的数�
 
 | 文件 | 职责 |
 |---|---|
-| `src/lib/bgm.ts` | HTTP 客户端：UA / Bearer / 401 自动刷新 / v0 与 p1 全部封装 |
+| `src/lib/bgm.ts` | 请求封装：UA / NO_ORIGIN / Bearer / 401 刷新锁 / p1 软 401 |
+| `src/lib/http.ts` | 传输层：调用 Rust `api_request`、取消、前台/后台优先级 |
+| `src-tauri/src/net.rs` | Rust 常驻 HTTP 客户端（连接池/HTTP2/压缩/代理/域名白名单） |
+| `src/lib/api.ts` | 全部端点封装 + 数据源选择与回退（p1 优先、v0 兜底） |
+| `src/lib/model.ts` | 统一领域模型与 v0/p1 归一化（渲染层只认这里的形状） |
 | `src/lib/auth.ts` | OAuth 流程编排原语 + `initAuth` 启动认证 |
 | `src/hooks/useOAuthFlow.ts` | 授权交互状态机（阶段 / 倒计时 / 取消） |
 | `src/lib/proxy.ts` | 代理配置转换 + 连通性测试 |
-| `src/lib/trending.ts` | p1 热度榜数据层 + 日历兜底 + 字段映射 |
-| `src/lib/queries.ts` | TanStack Query hooks（缓存 / 失效 / 认证失效处理） |
-| `src/types/bgm.ts` | 全部数据类型（v0 / calendar / p1） |
+| `src/lib/queries.ts` | TanStack Query hooks + 乐观更新 mutation |
+| `src/types/bgm.ts` | 原始接口类型（v0 / calendar / p1） |
 | `src-tauri/src/lib.rs` | OAuth 本地回环回调服务器（tiny_http，7359–7369） |
-| `src-tauri/capabilities/default.json` | Tauri HTTP 域名白名单 |
+

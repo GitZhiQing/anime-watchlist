@@ -1,6 +1,6 @@
 # AGENTS.md
 
-追番计划 — 基于 Bangumi API 的 Windows 桌面追番软件。Tauri 2 + React 19 + TypeScript + Tailwind v4 + shadcn/ui + TanStack Query。
+追番计划 — 基于 Bangumi API 的 Windows 桌面追番软件。Tauri 2 + React 19 + TypeScript + Tailwind v4 + shadcn/ui（radix-ui）+ TanStack Query。v3 为整体产品重设计（2026-12），旧版交互决策已全部作废，以本文件为准。
 
 ## 常用命令
 
@@ -13,80 +13,76 @@ npm run bump minor       # 仅更新版本并提交（不打 tag 不推送）
 npm run release patch    # 发布（更新 + 提交 + 打 tag + 推送，触发 CI）
 ```
 
-## 架构
+## 架构（v3 重设计，2026-12）
 
 ```
 src/
-  main.tsx              # 入口，QueryClientProvider
-  App.tsx               # 侧边栏（追番/新番/找番/配置/关于）+ 内容区路由（页面保活，切页不丢状态）
-  globals.css           # Tailwind v4 + shadcn 主题变量 + 折叠动画 + 滚动条样式
+  main.tsx                # 入口：initTheme + QueryClientProvider + TooltipProvider + Toaster
+  App.tsx                 # 外壳：Sidebar + TitleBar + 一级页面保活 + 详情页叠加 + 全局快捷键/鼠标侧键
+  globals.css             # 设计令牌：Bangumi 粉 primary、状态色 st-wish/doing/done/hold/drop、star、poster-grid
+  app/
+    nav.ts                # 导航历史栈（前进/后退、详情页滚动与标签页记忆 useScrollMemo/useEntryState）
+    dev-start.ts          # 仅开发期：指定启动路由（无交互截图核验用），提交前必须为 null
+    library-context.tsx   # 收藏索引 Context：App 订阅一次收藏全集，任意卡片 O(1) 查我的收藏状态
+    home-progress.ts      # 追番进度聚合（在看 × 剧集逐集状态 → 下一话/落后/等待），首页与侧边栏角标共用
   components/
-    layout/             # TitleBar（无边框窗口控件）、ThemeToggle（亮/暗/跟随系统三态）
-    ui/                 # shadcn 组件（CLI 生成；badge.tsx 为手写，内容对齐官方源码——本机 shell fnm 环境问题致 CLI 不可用时手写补齐）
-    SubjectRow.tsx      # 列表行：标题行（xs Bangumi 图标 + 收藏下拉）+ 可展开详情 + 搜索高亮
-    EnrichedSubjectRow.tsx # 带详情补全的列表行（新番列表/找番热度榜/找番搜索结果共用）：进入视口才拉 v0 详情回填简介/标签/NSFW
-    SubjectDetailView.tsx # 统一详情容器（inline=展开行 / dialog=卡片弹窗）：字段/标签/「我的」折叠/简介/p1
-    SubjectDetailDialog.tsx # 应用内详情弹窗壳（Dialog + SubjectDetailView dialog，网格卡片/p1 关联·推荐卡片共用）
-    SubjectEpisodesSection.tsx # 详情剧集列表区（简介与 p1 区块之间；与「我的进度」共享 ["episodes",id] 缓存、进入视口才请求；**区块整体可折叠且默认收起**（一行「剧集（N）」），展开后单列单话单行（序号|标题|首播日期），有简介的话点击行内展开（desc 实测 140~280+ 字多段，勿塞悬浮提示）；已看高亮/未播置灰；空/失败静默隐藏）
-    PersonDetailDialog.tsx # 角色/声优详情弹窗（**固定宽高** max-w-lg×70vh：头部固定 + 主体内部滚动，角色/声优弹窗等大；p1 人物端点宽松解析降级、career 英文映射中文；头部头像点开大图（ZoomableImage）；角色弹窗声优列表紧贴头部在简介前，点 CV 名可再开声优弹窗——递归复用）
-    SubjectGridCard.tsx  # 网格视图海报卡片（追番/新番共用，subject+caption props，标题前带条目类型徽标，点击开详情弹窗）
-    SubjectGroup.tsx     # 折叠分组容器（追番收藏夹分组 / 新番星期分组共用；无边框，分组头为柔和底色圆角条 bg-muted/50）
-    ViewTabs.tsx         # 列表/网格视图切换 Tabs（追番/新番共用）
-    SegmentedControl.tsx # 分段单选控件（radiogroup 语义 + roving tabindex + 方向键；配置页授权/恢复模式、新番季度选择共用；季度切 arrowSelects=false 仅移焦点）
-    SubjectP1Sections.tsx # p1 扩展信息（角色 CV/关联条目/相关推荐，滚动可见才请求+骨架占位，失败静默隐藏；关联/推荐为海报卡片网格（视觉对齐 SubjectGridCard，默认 12/8 条 +「查看全部」客户端展开），点击卡片应用内打开详情弹窗，hover 预取；角色区横向滚动**默认渲染全部、不做折叠**（横向滚动即承载任意数量，勿再加竖向折叠控件），角色卡：署名/身份徽标/全部 CV，点图片看大图（ZoomableImage）、点名字开角色弹窗、点 CV 名开声优弹窗——p1 列表未传 limit 响应即全量）
-    CollectAction.tsx    # 收藏/移动收藏夹下拉（xs~sm，乐观更新；不提供取消收藏——上游无端点，见 docs/API.md，菜单尾「网页管理」外链深链缓解；非 modal——嵌 modal 详情弹窗时避免连带关闭弹窗）
-    ProgressEdit.tsx     # RateStars（我的评分）+ ProgressRows（我的进度：逐集/步进 + 书籍卷）
-    BangumiLink.tsx      # Bangumi 外链（标题行内联图标模式）
-    FadeImg.tsx / ErrorBoundary.tsx / SubjectSummary.tsx # 图片淡入（失败退出隐藏显示 alt）/ 详情渲染兜底 / 简介排版
-    ZoomableImage.tsx    # 点击放大查看的图片（小图 FadeImg + image Dialog 大图，角色卡/人物弹窗头像共用；条目封面沿用 SubjectRow/ZoomableCover 内联实现）
-    SearchInput.tsx、WatchlistToolbar.tsx # 搜索框、追番工具栏（类型筛选/排序组合/跳转/刷新）
+    layout/               # Sidebar / TitleBar（后退前进+搜索入口+主题+窗口键）/ CommandPalette（Ctrl+K）/ ThemedToaster
+    subject/              # Cover / Poster / ProgressCard+CounterCard / EpisodeGrid / StatusMenu / SubjectContextMenu
+                          # / RatingInput / RichText / episode-actions（看过/看到这里/撤销）/ meta（状态色与图标）
+    page.tsx              # PageScroll / PageHeader / Section / Segmented / Chip / EmptyState / ErrorState / LoadMore
+    Lightbox.tsx          # 全局大图（全应用唯一的遮罩层）
+    ui/                   # shadcn 原语（button/dialog/dropdown-menu/context-menu/popover/switch/…）
   lib/
-    bgm.ts              # HTTP 客户端（@tauri-apps/plugin-http，UA+Bearer+401刷新）
-    auth.ts             # OAuth 流程编排
-    proxy.ts            # HTTP 代理配置（store→插件 ClientOptions.proxy 转换 + 连通性测试）
-    store.ts            # Store 插件封装（凭据/token/代理/偏好）
-    backup.ts           # 数据备份与恢复（全部 5 类收藏 → 带时间戳 JSON 文件；恢复为聚合导入：校验/计划/并发执行；目录与文件选择走 dialog 插件、读写文件走自定义命令 write_text_file/read_text_file）
-    queries.ts          # TanStack Query hooks（缓存+乐观更新+精准失效+hover预取）
-    p1.ts               # p1 私有扩展信息（角色/关联/推荐，宽松解析静默失败）
-    trending.ts         # 热度榜（p1）+ 日历兜底映射
-    today.ts            # 今日放送条目 id（复用 ["calendar"] 缓存派生，追番页「今天更新」标识用）
-    stats.ts            # 统计聚合（纯函数：KPI 计数/收藏夹/类型/评分分布/开播年份，零请求）
-    cover.ts            # 封面取图（lain /r/<宽>/ 官方缩放前缀改写，200/400/800 档）
-    utils.ts            # cn() + 日期工具（fmtDate/fmtDateTime/isFutureDate，本地时区判定）+ prefersReducedMotion/smoothScrollTo
-  hooks/               # useAuthUser / useOAuthFlow / usePersistentState / useInViewOnce / usePrefetchOnHover（悬停 300ms 预取详情，列表行/网格卡/p1 卡共用）
-  pages/               # Watchlist / Calendar / Collection / Stats / Config / About 六个页面
-  types/bgm.ts          # Bangumi 数据类型（SlimSubject/Subject/UserCollection/枚举/p1）
+    http.ts               # 传输层：invoke Rust api_request（取消、前台/后台优先级闸门）
+    bgm.ts                # 请求封装（UA/NO_ORIGIN/Bearer/401 刷新锁/p1 软 401）
+    api.ts                # 端点封装 + 数据源选择与回退（见 docs/API.md「2026-12-13 重新调研」）
+    model.ts              # 统一领域模型（SubjectCard/SubjectDetail/Interest/Entry/Ep/…）+ v0/p1 归一化 + 文案
+    progress.ts           # 进度计算（computeProgress 精确 / estimateProgress 估算 / bucketOf 分组）
+    queries.ts            # 数据 hooks + 写操作薄封装（useSaveInterest / useMarkEpisodes）
+    queries-keys.ts       # 查询键（queries.ts 与 writes.ts 共用，避免循环依赖）
+    writes.ts             # 写引擎：立即写缓存 → 按条目串行后台同步 → 覆盖层防闪回 → 失败按字段回滚 + 重试
+    prefs.ts / theme.ts   # 偏好单例（Store 持久化）/ 主题（localStorage，首帧同步）
+    auth.ts proxy.ts store.ts cover.ts backup.ts stats.ts utils.ts
+  hooks/                  # useAuthUser / useOAuthFlow / useHoverPrefetch
+  pages/                  # Home（追番）/ Schedule（时间表）/ Discover（发现）/ Library（收藏）/ Stats / Settings
+                          # / Subject（条目详情页）/ Person（角色·人物页）
+  types/bgm.ts            # 原始接口类型（v0 + p1）
 src-tauri/
-  src/lib.rs            # 插件注册（store/http/dialog/opener/window-state）+ OAuth 本地回环服务器（tiny_http，动态端口 7359–7369）+ 自定义命令 write/read_text_file（备份读写）+ cover:// 封面协议（磁盘缓存 + 代理取图）
-  src/main.rs
-  capabilities/default.json  # 权限（窗口/store/http/opener/dialog）
-  tauri.conf.json       # 无边框窗口、Vite dev URL
-docs/                   # 文档（API.md 接口总文档 + dev/ 开发文档，见 docs/README.md）
+  src/lib.rs              # 插件注册（store/opener/dialog/window-state）、OAuth 回环服务器、write/read_text_file、cover:// 封面协议
+  src/net.rs              # 常驻 HTTP 客户端：api_request / api_cancel / net_set_proxy / net_test_proxy（取代 tauri-plugin-http）
 ```
 
-## 关键设计决策
+## 关键设计决策（v3）
 
-- **数据不落库**：收藏列表实时调 API，仅 token/凭据/偏好存本地（Store 插件）
-- **User-Agent**：必须走 `@tauri-apps/plugin-http`（Rust 侧 fetch）才能设 UA，webview fetch 不可
-- **HTTP 代理**：`@tauri-apps/plugin-http` 的 `fetch` 支持 `ClientOptions.proxy`，`proxy.ts` 把 store 里的配置转成 `{ all: { url, basicAuth? } }` 注入所有请求（bgm.ts/auth.ts 共用）；Rust 侧 cover:// 协议取图时自行解析 config.json 的 proxy 复用同一配置。配置页提供地址（必填）+ 可选 Basic 认证 + 测试连接
-- **OAuth 回调**：本地回环服务器动态选端口（7359–7369，每个端口先 IPv6 `::1` 后 IPv4 `127.0.0.1`），首个可用即用；全部被占才回退手动粘贴 code 模式。换 token 的 `redirect_uri` 等于授权时用的动态值（Bangumi 实测支持，符合 RFC 8252 loopback OAuth），故无需在开发者后台登记回调地址。配置页可勾选「固定端口 7359」回退固定模式（需后台登记）。授权交互由 `useOAuthFlow` 状态机驱动（显式阶段 + 120s 倒计时 + 可取消）；Rust 绑定端口后 emit `oauth-port` 事件，JS 据此构造动态 `redirect_uri` 再开授权页。`doRefresh` 读取 store 持久化的 `redirect_uri` 保证刷新时传值一致。CSRF `state` 参数自动模式校验。token 三键（access/refresh/expiresAt）经 `setStores` 批量**单次落盘**（Bangumi 刷新轮换 refresh_token，分次写盘中断会留下「新 access + 已作废旧 refresh」无法恢复）；JS 侧先 `await listen("oauth-port")` 注册完成再 invoke 启动回调服务器（Rust 绑定端口后立即 emit，注册晚于 emit 会丢事件卡死 starting-server）。
-- **凭据管理**：用户自填 client_id/secret，应用不内置凭据
-- **缓存与乐观更新**：TanStack Query（条目详情/剧集 30min，日历/热度 10min，收藏列表 1min，单条收藏 2min，搜索 5min，p1 扩展 1h）。全局 `gcTime` 30min（默认 5min 会在 staleTime 内就回收缓存导致重复请求）；`refetchOnWindowFocus`/`refetchOnReconnect` 均关闭，桌面端焦点切换/网络恢复不触发后台重拉。收藏 mutation **乐观直写全部缓存**（`patchCachedCollections`）+ 失败回滚——onMutate 同时取消单条与列表的 in-flight refetch（防落地覆盖乐观值），回滚带**引用守卫**（比对缓存当前引用是否仍为本次乐观写入的引用，被并发 mutation/回滚动过则跳过该 key，防互抹），成功仅精准失效单条、列表只置 stale 不重拉——勿恢复对 `["collections"]` 的全量失效（会触发 5 类全量分页重拉）。**新增收藏仅乐观插入对应 subjectType 的列表缓存**（勿按 `["collections", username]` 前缀遍历插入全部 5 类——同一 stub 被多类缓存持有后，「全部」视图 flatMap 会渲染出重复卡片）；`getAllUserCollections` 分页拼接时按 `subject_id` 去重（并发翻页期间服务端列表变动平移 offset 可致跨页重复）。收藏状态读取一律走 `useUserCollectionSmart`（先查列表缓存，命中零请求；列表正在拉取时挂起单条 fallback 且保持 isLoading 语义，避免多余请求；其返回的 `refetch` 供 CollectAction 失败态重试），勿直接单条 GET。三个 keep-alive 页面均由 App 内 `*Visited` 门控（`watchlistVisited`/`calendarVisited`/`collectionVisited`），首次进入对应页才拉取，冷启动停在其他页零请求
-- **未登录引导**：冷启动认证判定完成后仍无用户且用户从未手动切页（App 内 `userInteracted` ref，侧边栏导航经 `navigate()` 置位）→ 自动落地**新番页**（游客可浏览公开数据，空追番页对游客零价值）；注销/会话失效同样适用。追番页未登录空态提供「去认证 / 先逛逛新番」按钮、找番页未登录横幅提供「去认证」按钮（均经 `onNavigate` 回调由 App 注入）；配置页认证区内置可折叠三步凭据创建向导（动态端口模式无需登记回调）
-- **今日放送标识**：追番页在看/想看条目经 `useTodayAiringIds`（`lib/today.ts`）匹配每日放送日历缓存（`["calendar"]` 与新番页/热度榜兜底共用，缓存命中零额外请求；60s 心跳跨 0 点自动迁移）——列表行标题行「今天更新」徽标（`SubjectRow todayAiring`）+ 网格卡封面左上「今日」角标（与 R18 同排）+ 组头「今日更新 N 部」计数；**仅在看/想看组**（看过/搁置/抛弃不放送不打扰）
-- **统一详情容器**：`SubjectDetailView` 是全应用唯一的详情渲染单元（inline=展开行 / dialog=弹窗），字段顺序、加载骨架、错误重试、p1 区块只写一份；收藏/外链操作位于标题行（列表行或弹窗头部），「我的」折叠栏承载评分/进度/备注。dialog 变体分两层：上半固定区（封面+字段/标签/我的）+ 下半滚动区（简介/剧集/p1，负边距铺满弹窗宽度、上边框 + `bg-muted/30` 与固定区分层）
-- **追番/新番/找番视图统一**：三页共用 `ViewTabs`（列表/网格切换）与 `SubjectGroup`（折叠分组容器；追番/新番分组用，找番无分组）。追番/新番的 ViewTabs 位于搜索框右侧，找番页位于标题栏 toolbar 插槽（持久化 `prefs.collection.viewMode`）。新番页默认列表视图，两种视图都是周一→周日 7 个分组（旧存值 `prefs.calendar.viewMode="table"` 归一化为网格）；网格卡片共用 `SubjectGridCard`（`subject` + `caption` props，追番传进度、新番传关键指标人数——本季在看、季度随所选季为想看/在看/看过；找番搜索传评分、热度榜传热度值）
-- **折叠分组无边框样式**：`SubjectGroup` 统一为「柔和底色圆角条分组头 + 内容区无边框无分隔线」（`bg-muted/50` 头部、`hover:bg-muted/70`，组间距 `space-y-3`），新番「今天」分组头部改用 `bg-primary/15` 强调（`primary` 是中性色，/5 与普通头部几乎无差别）。`SubjectRow` 展开详情区同步去掉 `border-t` 分隔线（仅留 `px-4 pb-4 pt-3` 内距，靠行自身的 `data-[state=open]:bg-muted/30` 底色区分）。页面侧的内容包装不再加 `border-t`；追番页骨架屏（`WatchlistSkeleton`）样式与之对齐。**新增分组/折叠容器请沿用此无边框样式**，勿加 `border border-border`
-- **卡片类型徽标**：网格卡片（`SubjectGridCard`）与 p1 海报卡片（`SubjectP1Sections.P1SubjectCard`）在封面**右上角**渲染条目类型徽标（`SUBJECT_LABELS` + `SUBJECT_BADGE_STYLES` 彩色胶囊，与列表行 `SubjectRow` 的徽标同款）——该位置原先放评分角标，现由类型徽标顶替（评分仍在列表视图与详情弹窗展示）；p1 卡片的关系角标与类型徽标同排（关系角标可截断，类型徽标 `shrink-0` 不被挤掉）；左上角保留 R18 徽标（`SubjectGridCard`，封面已模糊）。网格卡片底部标题浮层只余标题
-- **下拉菜单项统一格式**：所有 DropdownMenu 选择项为「[图标] 文字 数量 ✓」——图标取 `SUBJECT_TYPE_ICONS`/`COLLECTION_ICONS`（`types/bgm.ts`）或 lucide 对应图标，默认灰化；数量紧贴文字后、用小号数字区分（`text-xs text-muted-foreground tabular-nums`，不加括号、勿用 `ml-auto` 推到右端）；选中勾（`CheckIcon`）由基础组件统一放在最右（Checkbox/Radio 一致）；分组标题一律 `DropdownMenuLabel`（xs 灰字）。新增下拉菜单请沿用，勿回到左侧勾选/无图标样式
-- **新番季度切换**：新番页默认「本季」= `/calendar` 每周放送（周一→周日 7 组 + 今日高亮）。季度选择器是**内容区顶部的固定选择条**（`SeasonPicker` 经 `PageLayout` 的 `subheader` 插槽渲染，不随列表滚动）：`[本季] | [年份 ▾] [1月|4月|7月|10月]`，全部**单层平铺**——年份下拉是「次年→2015」的扁列表（含次年，无子菜单），季度是四段分段控件（选中 primary 反白，样式对齐配置页分段控件）；**未来季度可选**（下季条目在库里已公布，实测 2026-10 有 101 条；勿再加「未来置灰」限制）。季度数据走公开接口 `GET /v0/subjects?type=2&year&month`（返回**完整 Subject**，一季 = 3 个月并行 × 月内 limit=50 翻页，每条结果标注**来源月份**作为归属月，合并按 id 去重；勿用 `sort=rank`——会静默丢无排名条目），按**归属月**分 3 组渲染（接口无 `air_weekday`，不按星期；bgm 官方口径：3 月底开播的春季番归 1 月季）。**分组必须用来源月份而非解析 `date`**：远期季度大量条目未定档（`date` 为 null，实测 2027-01 为 48/50），解析日期会把它们全堆进季首月；`date` 为 null 的行由 `MetaRow` 自然隐藏日期。行直接用 `SubjectRow`（数据完整，无需 `EnrichedSubjectRow` 视口补全），数据加载后逐条 `setQueryData(["subject", id])` 预热详情缓存（与 `{id}` 详情同构，展开/hover 预取零请求）。季度选择**不持久化**（启动回本季，会话内 keep-alive 保留）；季度排序（指标/开播/评分/名称 + 方向，自然方向为基准取反，无日期条目排在「开播」序末）持久化 `prefs.calendar.seasonSort`（首键 key 仍为 `heat`，存值形状不变），控件随选择条右侧显示（仅季度模式）。**首键是自适应指标键**（`seasonMetric`：未来季=想看 wish、当前季=在看 doing、过往季=看过 collect，按 `collection` 对应分项降序、同值以收藏总数 tie-break），控件与菜单标签随季度动态显示指标名（如「在看 ▾」）；列表行/网格卡片的「共 N 人X」附加信息同随指标变化（`RowItem.metric` + `metricLabel`）。本季每周放送**无排序控件**，组内静默按在看降序（`collection?.doing ?? 0`，稳定排序同值保持接口原序）。`["calendar"]` query key 保持不变（找番热度榜兜底继续共用）
-- **列表信息补全**：`/calendar`、p1 热度榜、搜索结果等列表源缺简介/标签/NSFW（实测 calendar summary 全空，搜索的 tags 常为空、`short_summary` 截短）；`EnrichedSubjectRow`（新番列表行、找番热度榜、找番搜索结果共用）经 `useInViewOnce` 进入视口后才逐行调 `GET /v0/subjects/{id}` 回填（`mergeSubjectDetail`），与 hover 预取/展开详情共享 `["subject", id]` 30min 缓存，失败静默降级；网格视图不做补全（卡片无简介/标签）
-- **追番排序**：排序键 默认/收藏/评分/名称/更新（`collect`=条目收藏人数 `collection_total`，接口可能缺省按 0）+ 升/降序，二者同在一个排序下拉（第二组「排序方向」两选项，选中项打勾；季度排序同此形态）。持久化 `prefs.watchlist.sortReversed`（布尔，以各键自然方向为基准取反），老用户已有排序行为不变；「默认」倒序 = 接口原序整体反转
-- **找番搜索历史**：提交关键词即记录——最新在前、去重、上限 10 条，持久化 `prefs.collection.searchHistory`（Store）；搜索框下方 badge 区：点击 badge 填入搜索框、× 删单条、标题行可折叠、「清空」全清；清空搜索框即回热度榜初始态（`submitted` 置 null）。类型筛选持久化 `prefs.collection.subjectType`（**哨兵值 0=全部**——store 的 setStore(undefined) 即删键，删键会回默认值动画，无法区分「存过全部」与「未存」，故用 0 表示全部）。搜索结果排序（默认/评分/名称）为客户端对**已加载条目**排序，会话内状态不持久化；热度榜带刷新按钮（`useTrendingFeed` 透出 refetch，p1 仍失败时日历兜底继续生效）。**高级筛选**（会话内不持久化）：年份区间/最低评分经 `searchSubjects` 的 `filter.air_date`/`filter.rating` 传服务端——**两者必须是字符串数组**（传字符串 400，2026-10-12 实测，见 docs/API.md 搜索章节）；**`nsfw` 被服务端忽略（三态 total 一致），勿再加 R18 开关**；改动即重搜（filter 入 query key）；入口在搜索表单内「查找」旁的「筛选」按钮（生效带计数），展开表单下筛选行
-- **统计页**：第 6 个侧边栏页（条件挂载非 keep-alive），数据全部来自收藏列表缓存——`lib/stats.ts` `computeStats` 纯函数聚合（KPI 计数/收藏夹与类型构成/评分分布/开播年份），**零新增请求**、纯 CSS 零图表库；紧凑分区布局（横向分隔线切分）：KPI 数字行（总收藏/在看/我的均分 vs 大众/±差值判词）+ 构成双列迷你条（固定 96px 条宽，不铺满）+ 评分纵向直方图（琥珀柱）+ 年份行（>8 年双列）。进入统计页也会启用收藏查询（`watchlistVisited || page === "stats"` 门控）。**v0 收藏接口实测无 `created_at`**（2026-10 公开用户验证），收藏加入时间不可得，年份维度用条目 `date` 开播年份（>15 个年份时早年合并「更早」），勿再尝试基于 created_at 统计
-- **数据备份与恢复**：配置页把全部 5 类收藏（含评分/进度/备注/标签/私密标记）导出为带时间戳的 JSON 文件（`anime-watchlist-backup-YYYYMMDD-HHmmss.json`，每次新文件不覆盖历史）。数据仍实时拉 API（「数据不落库」原则不变）：取数复用 `collectionsQueryOptions`（`qc.fetchQuery`，staleTime 内命中缓存零请求）；目录选择走 `@tauri-apps/plugin-dialog`（`dialog:default` 权限），读写文件走应用自有 Rust 命令 `write_text_file`/`read_text_file`（自有命令不占 capability 权限面，**勿为此引入 fs 插件**）；备份目录与上次备份时间持久化 `prefs.backup.dir`/`prefs.backup.last_time`（Store）。**恢复（导入）为聚合恢复**（`backup.ts`）：选文件 → `parseBackupPayload` 校验（app 标识/schemaVersion/形状）→ `planRestore` 与当前收藏按 subject_id 对比出 {新增/已存在} 预览 → 选模式（跳过已收藏 / 用备份覆盖）→ `runRestore` 并发 2 逐条执行——新增条目 POST `{type}` 后立即 PATCH 恢复字段（偶发 404 服务端索引延迟会重试一次），带 `tags` 的 PATCH 被拒时自动去 tags 重试并计数；单条失败记录不中断，完成后**全量失效** `["collections"]`/`["collection"]`（显式全量操作允许全量重拉）。**不做**：删除当前账号多出的收藏（上游无删除端点）、逐集勾选的读取与恢复（无读取端点，网页端非连续勾选会被「前 N 话」推断改写——明确放弃，见 docs/roadmap.md PM-4）
-- **封面（cover:// 协议收口）**：所有 lain.bgm.tv 图片（封面/角色图/头像/原图放大）统一走 Rust 自定义协议——`lib/cover.ts` 的 `resolveCoverSrc` 把 lain URL 改写为 `http://cover.localhost/?u=<enc>`（WebView2 自定义 scheme 访问形式，如实测不符仅需调该常量），Rust handler（`lib.rs`）磁盘缓存命中直接回包、miss 经 `tauri_plugin_http::reqwest` 取图（复用 config.json 的代理配置，支持 Basic 认证）后 tmp+rename 落盘；仅放行 lain.bgm.tv（防 SSRF）；缓存目录 `app_cache_dir/covers/v1/`，超 200MB 启动时按 mtime 淘汰至 150MB。收益：代理用户封面不再裂图（此前走 webview 直连）、缓存跨会话（离线可看）。`coverUrl(images, 200|400|800)` 档位改写逻辑不变（`/r/<宽>/` 官方缩放前缀，v0 各字段即 `r/100|200|400|800` 包裹同一 `l/` 原始路径、`common`=r/400、p1 同形小一档），只是产出统一过 `resolveCoverSrc`；经典 `s/m/c/g` 独立文件不可改写、非 lain 源原样直连。`index.html` 已移除 lain preconnect；`FadeImg` 默认 `loading="lazy" decoding="async"`（WebView2 批量 lazy 封面的 `[Intervention]` INFO 日志属正常回执勿当报错）。**图片适配模式**：条目封面类（`SubjectGridCard`/`P1SubjectCard`/列表缩略/弹窗封面/放大图）一律 `object-contain` 完整显示——音乐方形/三次元横版封面不裁切，在 5:7 框内等比缩放上下留浅底；人物头像类（角色条内/人物弹窗）用 `object-cover object-top` 裁顶保脸（有意为之，勿改成 contain）
-- **窗口状态与快捷键**：`tauri-plugin-window-state` 保存/恢复窗口尺寸/位置/最大化（纯 Rust 侧，无 JS API/权限面）；`Ctrl+1..6` 按侧边栏顺序切页（App 全局 keydown，输入框内不拦截，经 `navigateRef` 调 navigate 置位 userInteracted），导航按钮 title 标注；`/` 聚焦当前页搜索框（原有）
+- **信息架构**：侧边栏 5 个一级页面——追番（Ctrl+1）/ 时间表 / 发现 / 收藏 / 统计，底部用户卡 + 设置（Ctrl+,）。追番/时间表/发现/收藏常驻保活（`invisible` 隐藏，保留滚动与状态），统计/设置按需挂载
+- **详情是页面不是弹窗**：条目/角色/人物详情压在一级页面之上，可无限层级跳转（角色→声优→作品），后退返回且恢复滚动位置与标签页；全应用只有大图查看与搜索面板两种遮罩层，**勿再引入详情弹窗或弹窗套弹窗**
+- **追番页 = 进度驱动**：在看条目按「继续观看 / 等待更新 / 已追完 / 在读·在玩」分组；进度卡一个主按钮「看完第 N 话」，落后话数、今日更新、下次更新日期直接可见；最后一话看完提示「标为看过」。剧集未到时先用 `estimateProgress` 估算渲染，到达后由 `computeProgress` 校正
+- **写操作不等网络**（`lib/writes.ts`）：点击当帧写入全部相关缓存、立即弹出带「撤销」的提示，按钮**不转圈不禁用**可连点；网络请求按条目串行排队在后台发送（同一部番连点几话严格按顺序到达）；进度卡/详情页只显示轻量「同步中」。写入在途期间后台重拉回来的旧数据由**覆盖层**（`installWriteOverlay`，订阅 QueryCache）重新叠加本地变更，不闪回；失败只回滚本次改动的字段/剧集（不整表快照还原，避免抹掉并发修改），提示「重试」。本地新建、服务端未确认的收藏，其后续排队写入一律带 `type`（`creating` 集合），防止新建失败后后续 POST 400。关窗时若有写入在途最多等 5 秒再关（`core:window:allow-destroy`）。**不做确认弹窗、勿改回 await 后再提示**；行为有单测思路可参考：即时生效 / 串行顺序 / 防闪回 / 字段级回滚 / 新建失败链
+- **右键菜单无处不在**：任何海报/进度卡/列表行右键 = 打开详情 / 改收藏状态 / 在 Bangumi 打开 / 复制标题（`SubjectContextMenu`）；海报悬停出现「加入想看」一键按钮
+- **数据源（详见 docs/API.md）**：收藏全集走 v0 一条分页流（`["library", u]` 存原始 V0UserCollection，`select` 归一化）；在看富数据走 p1（`["watching", u]`，失败回退 library 过滤）；详情走 p1 home 聚合（`["home", id, u]`，失败回退 v0 只有基础信息）；剧集走 p1 带逐集状态（`["eps", id, u]`）；**写操作只用 v0 官方端点**
+- **p1 请求一律 `auth:"optional"`**：带 token 拿个人数据，被拒时匿名重试一次，**绝不因 p1 401 刷新令牌或清登录态**
+- **请求优先级**（`lib/http.ts`）：默认前台（点击写入、打开详情、悬停预取——悬停即意图）立即发出；追番页批量预取剧集传 `background: true`，无前台请求时并发 3、有前台请求在途时收紧到 1
+- **缓存写入点**：`writeInterest` 同时写 library / watching / home 三处；剧集标记同时写 eps 与 home.episodes 并重算 epStatus。写操作成功后**不整表重拉**（新进入「在看」只把 watching 标为 stale，下次进入再拉）
+- **标记剧集自动转在看**：对未收藏/想看/搁置的条目标记看过，先 POST 为在看再批量 PATCH 剧集；撤销（改回未看）不改收藏状态
+- **私密**：新收藏默认私密由偏好「新收藏默认仅自己可见」控制（默认开）；已有收藏一律沿用原 `private`，**勿把网页端公开的收藏改回私密**
+- **视觉语言**：暗色为深蓝灰底（非纯黑），Bangumi 粉为品牌色；收藏状态固定语义色（想看 sky / 在看 粉 / 看过 emerald / 搁置 amber / 抛弃 zinc，`STATUS_VISUAL`）；状态名随条目类型变化（想看/想读/想玩/想听，`statusLabel`）；海报 5:7，方形/横版图自动 contain + 同图模糊垫底；人物头像 `portrait` 裁顶保脸
+- **手指光标**：`globals.css` 全局规则统一给可点击元素（button、a[href]、复选/开关所在 label、role=tab/radio/switch/menuitem 等）设 `cursor: pointer`，禁用态 `not-allowed`；shadcn 菜单项已从 `cursor-default` 改为 `cursor-pointer`。新增「非 button 却可点」的元素请用 `<button>` 或加 role，**勿手写 cursor-pointer、勿用 div+onClick**
+- **侧边栏**（`Sidebar.tsx`）：收起 64 / 展开 212（**px 写死**：根字号 14px，Tailwind rem 档位会缩成 0.875 倍，曾使收起宽度只有 56px、图标偏右）。收起态每行 `justify-center` 居中（不靠左内边距推算）；展开态左对齐，图标列与收起中线一致；**不做过渡动画**（用户明确要求，勿加宽度动画/滑动指示器/淡入淡出）。选中项为底块 + 图标品牌色（**无左缘短线**，用户明确去掉），在详情页时底块减弱；导航图标：追番 PlayCircle / 时间表 CalendarDays / 发现 Compass / 收藏 Bookmark / 统计 ChartPie；收起时每项右侧提示名称与快捷键。**没有单独的「设置」导航项**：展开时底部账号卡 = 头像 + 昵称 + 右侧齿轮，整体一个按钮进入设置页；收起时只显示头像，点头像进入设置。收起态点 logo 展开、展开态悬停顶部出现收起按钮，Ctrl+B 切换
+- **应用图标**：粉色渐变圆角底 + 白色电视 + 播放键 + 进度条；源码 `design/icon/icon-source.cjs`（完整版 + ≤24px 小尺寸专用版），`npm run icons` 重新生成 `src-tauri/icons/*`、`public/logo.svg|png`、`public/logo-small.png`（侧边栏用）。ico 的 16/20/24 层是小尺寸专用版，勿用 `tauri icon` 单独覆盖
+- **快捷键**：Ctrl+K 或 / 搜索面板（本地收藏即时匹配 + Bangumi 远程联想 + 跳转）；Ctrl+1–5 切页；Ctrl+B 收起/展开侧边栏；Alt+←/→、鼠标侧键前进后退；Backspace 后退；Esc 仅在详情页关闭返回
+- **界面核验**：开发期改 `src/app/dev-start.ts` 指定启动路由，HMR 重载后用 `PrintWindow` 离屏截图——**不要用模拟鼠标键盘的方式操作用户桌面**
+
+## 底层约束（v2 沿用，技术正确性所需，勿改）
+
+- **数据不落库**：业务数据实时调 API，本地只存凭据/token/代理/偏好（Store 插件 `config.json`）；新偏好键为 `prefs.v3`
+- **网络一律经 Rust 常驻客户端**（`net.rs`，2026-12 取代 `tauri-plugin-http`）：WebView fetch 设不了 UA 且受 CORS，所以请求由 Rust 发；插件 fetch 每请求新建 Client（无连接复用、不压缩）是旧版慢的主因（写操作 436→270ms，详情 771→~350ms）。常驻 `reqwest::Client` 连接池 + HTTP/2 + gzip/brotli，启动预热，`api_request` 一次 IPC 拿完整正文；域名白名单 `ALLOWED_HOSTS`（新增域名改这里）。**勿改回插件、勿关 brotli**（v0 收藏列表 gzip 偶发 1.4s+）。开发构建终端打印每请求耗时（`[net] …`）
+- **不发 Origin**：Bangumi `POST /oauth/access_token` 对跨源 Origin 返回 403 空响应。reqwest 默认不发 Origin（2026-12-13 实测换 token 恢复为正常的 400 invalid_client）；前端仍带 `NO_ORIGIN`（空值头被跳过）作防御，新增请求照带
+- **OAuth**：本地回环服务器动态端口 7359–7369（先 `::1` 后 `127.0.0.1`），换/刷新 token 的 `redirect_uri` 与授权时一致并持久化；JS 先 `await listen("oauth-port")` 再 invoke 启动服务器；CSRF `state` 校验；全部被占回退手动粘贴 code；可选固定端口 7359
+- **token 三键原子落盘**：access/refresh/expiresAt 经 `setStores` 单次写盘（刷新会轮换 refresh_token）；刷新串行去重锁；刷新被明确拒绝才清登录态，网络错误保留登录态
+- **HTTP 代理**：Rust 启动时读 store 落盘的 `proxy` 键构建客户端；设置页保存后 `activateProxy` → `net_set_proxy` 重建客户端并预热；测试连接用独立临时客户端（`net_test_proxy`）；cover:// 取图共用同一客户端。未配置时显式直连（不读系统代理环境变量）
+- **封面 cover:// 协议**：lain.bgm.tv 图片统一经 `resolveCoverSrc` 走 Rust 自定义协议（磁盘缓存 200MB 上限 + 代理取图，仅放行 lain.bgm.tv）；`coverUrl(images, 200|400|800)` 按 `/r/<宽>/` 前缀改写档位
+- **缓存策略**：全局 gcTime 30min、关闭 focus/reconnect 重拉；收藏全集/在看 2min，剧集/详情 10min，放送/热门/季度 30min，人物 1h
+- **备份恢复**：`backup.ts` 文件格式 schemaVersion 1（按 subject_type 分组，与 v2 兼容）；读写文件走自有命令 `write_text_file`/`read_text_file`，勿引入 fs 插件
 
 ## 版本更新与发布（两件事）
 
@@ -132,9 +128,9 @@ CI 在 `windows-latest`：安装依赖 → `npm run tauri build` → 打包便�
 - **提交信息规范（用户明确要求，2026-10-13 v2.0.0 反馈定稿）**：首行 `<emoji> <type>: <主题>` 保持简短（约 30 字内讲清一句话主题，type 用 feat/fix/refactor/style/docs/chore/perf）；需要细节时放 **body** 以 `- ` 短句列点，**勿把全部细节堆进首行单行**——v2.0.0 之前的单行超长 commit 与自动生成的 release 全量罗列均被用户点名糟糕，勿再犯。**Release notes 不自动生成**：发版前手写 `docs/release-notes/vX.Y.Z.md` 入库（写法见上方「发版前置检查」第 1 步），CI 直接使用该文件；本地 release.mjs 强制校验，勿绕过
 - **端口**：开发用 3000（HMR 3001），host 固定 127.0.0.1。本机 Windows 保留 1390-1489 等段，不能用那些段
 - **204/空 body**：`bgmRequest` 统一用 `res.text()` 读取，空则返回 undefined，避免 JSON 解析报错
-- **SlimSubject vs Subject**：列表接口返回 SlimSubject（`short_summary`/顶层 `score`），完整 Subject 仅 `GET /v0/subjects/{id}` 有 `summary`/`rating.score`/`total_episodes`
-- **infobox 形状多态**：Bangumi 部分条目 infobox 缺 `values` 或整体非数组，渲染前必须容错（`infoboxValue`）；详情树包 ErrorBoundary，数据异常只降级单区块不白屏
-- **p1 私有接口**（next.bgm.tv，无官方文档）：解析宽松、失败静默降级（区块直接隐藏），缓存 1h（`lib/p1.ts`）。**响应形状会漂移**：2026-09 实测 characters/relations/recs 由顶层数组变为 `{data:[...],total}` 包装、条目嵌套 `character`/`subject` 键、`relation` 变对象、CV 键 `cast`→`casts[].person`——`p1.ts` 统一解包归一化为扁平类型（列表 getter 返回 `{items,total}`，total 供截断校验），渲染层不感知，改形状时只动 p1.ts；`types/bgm.ts` 的 p1 列表类型按归一化真实产出声明——**除恒构造字段（`P1Character.cast` 数组、`P1Relation.relation` 空串兜底）外顶层字段（含 id/name）全可选**，渲染层对缺失容错（无名回退 `#id`/「未知」），勿把字段改回必填（形状漂移时 tsc 会静默放过未容错取用）；`/p1/characters/{id}`、`/p1/persons/{id}` 详情端点形状未实测，`normalizePerson` 宽松归一化「能取多少取多少」，弹窗 UI 降级；部分条目数据本身为空（`{"data":[],"total":0}`），按空数据隐藏非异常（详见 `docs/API.md` p1 章节）
-- **收藏默认私密**：POST collection 恒带 `private:true`（新增收藏默认私密）；PATCH 的 `private` 由 queries 层组装——`usePatchCollection` 以 vars `currentPrivate`（各调用点传 `col.private`）兜底、显式切换传 `private` 字段（「我的」头部私密开关），备份恢复的 PATCH 同样透传（`backup.ts` entryPatch `private: c.private ?? true`），**勿在 bgm 层重新硬编码 private**（会把网页端设为公开的收藏重置回私密）；服务端要求改非 type 字段必带 private
+- **模型分层**：`types/bgm.ts` 只描述接口原始形状，渲染层只消费 `lib/model.ts` 的归一化模型；接口形状漂移只改 model.ts 的适配函数
+- **infobox 形状多态**：Bangumi 部分条目 infobox 缺 `values` 或整体非数组，归一化时容错（`model.ts` 的 `infoboxToPairs`，并跳过空值子项）；详情树包 ErrorBoundary，数据异常只降级单区块不白屏
+- **p1 私有接口**（next.bgm.tv，线上规范 `/p1/openapi.json`）：形状会漂移，类型除 id/name 外按可选声明、归一化兜底；`/p1/persons/{id}/casts` 的主/配角在 `relations[].type`，`character.role` 是角色种类勿当主配角；home 接口剧集最多 100 话
+- **收藏私密**：新收藏的 private 取偏好 `defaultPrivate`（默认 true）；修改已有收藏时 private 一律取原值（`useSaveInterest` 的 prev），备份恢复透传备份里的 private
 - **不提供「取消收藏」**：Bangumi v0 API 无取消收藏条目端点——官方 OpenAPI 对 `/v0/users/-/collections/{subject_id}` 只定义 post/patch，服务端 routes.go 相关 DELETE 注释为 `TODO: wait for soft delete`（人物/角色同理），实测 DELETE 返回框架默认 404。相关调用代码已移除，勿凭文档加回
 - **Bangumi API base**：`https://api.bgm.tv`（v0），OAuth 用 `https://bgm.tv`
