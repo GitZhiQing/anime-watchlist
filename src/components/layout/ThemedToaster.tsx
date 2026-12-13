@@ -27,6 +27,19 @@ export function ThemedToaster() {
   }, []);
 
   return (
-    <Toaster theme={dark ? "dark" : "light"} position="bottom-center" closeButton duration={4500} toastOptions={{ classNames: { toast: "!rounded-xl !text-[13px]", actionButton: "!bg-primary !text-primary-foreground !font-medium" } }} />
+    <Toaster
+      theme={dark ? "dark" : "light"}
+      position="bottom-right"
+      offset={{ bottom: 20, right: 24 }}
+      gap={8}
+      visibleToasts={3}
+      duration={4500}
+      toastOptions={{
+        classNames: {
+          toast: "!w-[340px] !rounded-xl !text-[13px] !shadow-xl",
+          actionButton: "!bg-primary !text-primary-foreground !font-medium",
+        },
+      }}
+    />
   );
 }

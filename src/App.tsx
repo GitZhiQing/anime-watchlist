@@ -11,6 +11,7 @@ import { nav, useNav, type RootPage } from "@/app/nav";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { USER_SCOPED_KEYS } from "@/lib/queries";
+import { getPrefs, setPrefs } from "@/lib/prefs";
 import { hasPendingWrites, installWriteOverlay } from "@/lib/writes";
 import { cn } from "@/lib/utils";
 import { HomePage } from "@/pages/Home";
@@ -96,6 +97,11 @@ export default function App() {
       if (e.altKey && e.key === "ArrowRight") {
         e.preventDefault();
         nav.forward();
+        return;
+      }
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b" && !editing) {
+        e.preventDefault();
+        setPrefs({ sidebarCollapsed: !getPrefs().sidebarCollapsed });
         return;
       }
       if (e.ctrlKey && e.key === ",") {

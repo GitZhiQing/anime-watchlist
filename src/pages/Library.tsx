@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDownWideNarrow, LayoutGrid, Library, List, LogIn, Search, Star, X } from "lucide-react";
+import { ArrowDownWideNarrow, Bookmark, LayoutGrid, List, LogIn, Search, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -70,7 +70,7 @@ export function LibraryPage({ active: _active }: { active: boolean }) {
       <PageScroll>
         <PageHeader title="收藏" />
         <EmptyState
-          icon={Library}
+          icon={Bookmark}
           title="登录后查看你的 Bangumi 收藏"
           description="想看、在看、看过……所有收藏、评分和进度都和 Bangumi 网页实时同步。"
           action={
@@ -206,7 +206,7 @@ function MyLibrary() {
       ) : lib.isPending ? (
         <PosterSkeleton count={18} />
       ) : list.length === 0 ? (
-        <EmptyState icon={Library} title={kw ? "没有匹配的收藏" : "这里还是空的"} />
+        <EmptyState icon={Bookmark} title={kw ? "没有匹配的收藏" : "这里还是空的"} />
       ) : prefs.libraryView === "grid" ? (
         <div className="poster-grid">
           {list.map((e) => (

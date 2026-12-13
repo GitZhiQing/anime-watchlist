@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { BarChart3, LogIn } from "lucide-react";
+import { ChartPie, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, PageHeader, PageScroll, Spinner } from "@/components/page";
 import { STATUS_VISUAL } from "@/components/subject/meta";
@@ -22,7 +22,7 @@ export function StatsPage() {
       <PageScroll>
         <PageHeader title="统计" />
         <EmptyState
-          icon={BarChart3}
+          icon={ChartPie}
           title="登录后生成你的追番数据"
           action={
             <Button onClick={() => nav.root("settings")}>
