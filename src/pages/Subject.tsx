@@ -1,0 +1,825 @@
+import { useEffect, useMemo, useState } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import {
+  ChevronRight,
+  ExternalLink,
+  Eye,
+  FileQuestion,
+  Lock,
+  MessageSquare,
+  Star,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { EmptyState, ErrorState, LoadMore, Spinner } from "@/components/page";
+import { openLightbox } from "@/components/Lightbox";
+import { Cover } from "@/components/subject/Cover";
+import { EpisodeGrid } from "@/components/subject/EpisodeGrid";
+import { Poster, ScoreText } from "@/components/subject/Poster";
+import { ProgressBar } from "@/components/subject/ProgressCard";
+import { RatingInput } from "@/components/subject/RatingInput";
+import { RichText } from "@/components/subject/RichText";
+import { StatusDropdown, StatusPill } from "@/components/subject/StatusMenu";
+import { SUBJECT_ICONS } from "@/components/subject/meta";
+import { useEpisodeActions } from "@/components/subject/episode-actions";
+import { useMyInterest } from "@/app/library-context";
+import { nav, useEntryState, useScrollMemo } from "@/app/nav";
+import { useAuthUser } from "@/hooks/useAuthUser";
+import type { SubjectHome } from "@/lib/api";
+import { BgmError } from "@/lib/bgm";
+import { resolveCoverSrc } from "@/lib/cover";
+import {
+  RATING_LABELS,
+  ROLE_LABELS,
+  SUBJECT_LABELS,
+  WEEKDAY_LABELS,
+  bgmSubjectUrl,
+  epCode,
+  epTitle,
+  isEpisodic,
+  statusLabel,
+  subtitleOf,
+  titleOf,
+  type CharacterItem,
+  type Ep,
+  type Interest,
+  type SubjectDetail,
+} from "@/lib/model";
+import { computeProgress, isAired, mainEpisodes } from "@/lib/progress";
+import { usePrefs } from "@/lib/prefs";
+import { useComments, useEpisodes, useSaveInterest, useSubjectHome } from "@/lib/queries";
+import { useSyncing } from "@/lib/writes";
+import { cn, compactNumber, dayKey, relativeDay, timeAgo } from "@/lib/utils";
+import { EpisodeStatus, SubjectType } from "@/types/bgm";
+
+type Tab = "overview" | "episodes" | "characters" | "staff" | "relations" | "comments";
+
+export function SubjectPage({ id, entryUid }: { id: number; entryUid: number }) {
+  const q = useSubjectHome(id);
+  const { ref, onScroll } = useScrollMemo(entryUid, !!q.data);
+  const [tab, setTab] = useEntryState<Tab>(entryUid, "tab", "overview");
+
+  return (
+    <div ref={ref} onScroll={onScroll} className="h-full overflow-y-auto overflow-x-hidden">
+      {q.isPending ? (
+        <HeroSkeleton />
+      ) : q.error ? (
+        <div className="mx-auto max-w-[1180px] px-8 pt-10">
+          {q.error instanceof BgmError && q.error.status === 404 ? (
+            <EmptyState icon={FileQuestion} title="条目不存在或已被删除" />
+          ) : (
+            <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+          )}
+        </div>
+      ) : (
+        <Loaded home={q.data} tab={tab} setTab={setTab} />
+      )}
+    </div>
+  );
+}
+
+function Loaded({ home, tab, setTab }: { home: SubjectHome; tab: Tab; setTab: (t: Tab) => void }) {
+  const s = home.subject;
+  const libInterest = useMyInterest(s.id);
+  const interest = home.interest ?? libInterest;
+  const episodic = isEpisodic(s.type);
+  const fullEps = useEpisodes(s.id, episodic && (home.episodesTruncated || !home.rich));
+  const eps = (fullEps.data && fullEps.data.length ? fullEps.data : home.episodes) ?? [];
+
+  const tabs: { key: Tab; label: string; count?: number; show: boolean }[] = [
+    { key: "overview", label: "概览", show: true },
+    { key: "episodes", label: "剧集", count: mainEpisodes(eps).length || undefined, show: eps.length > 0 },
+    { key: "characters", label: "角色", count: home.characters.length || undefined, show: home.characters.length > 0 },
+    { key: "staff", label: "制作", show: home.staff.length > 0 },
+    { key: "relations", label: "关联", count: home.relations.length + home.recs.length || undefined, show: home.relations.length + home.recs.length > 0 },
+    { key: "comments", label: "吐槽", show: home.rich },
+  ];
+  const current = tabs.find((t) => t.key === tab && t.show) ? tab : "overview";
+
+  return (
+    <>
+      <Hero s={s} interest={interest} eps={eps} />
+      <div className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1180px] gap-1 px-8" role="tablist">
+          {tabs
+            .filter((t) => t.show)
+            .map((t) => (
+              <button
+                key={t.key}
+                role="tab"
+                type="button"
+                aria-selected={current === t.key}
+                onClick={() => setTab(t.key)}
+                className={cn(
+                  "relative px-3 py-3 text-[13.5px] font-medium transition-colors",
+                  current === t.key ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t.label}
+                {t.count != null && <span className="ml-1 text-xs text-muted-foreground tabular-nums">{t.count}</span>}
+                {current === t.key && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-primary" />}
+              </button>
+            ))}
+        </div>
+      </div>
+      <div className="mx-auto max-w-[1180px] px-8 pt-7 pb-20">
+        {current === "overview" && <Overview home={home} interest={interest} eps={eps} goTab={setTab} />}
+        {current === "episodes" && <EpisodesTab s={s} eps={eps} loading={fullEps.isFetching} />}
+        {current === "characters" && <CharactersGrid items={home.characters} />}
+        {current === "staff" && <StaffTab home={home} />}
+        {current === "relations" && <RelationsTab home={home} />}
+        {current === "comments" && <CommentsTab home={home} />}
+      </div>
+    </>
+  );
+}
+
+// ===== Hero =====
+
+function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | null; eps: Ep[] }) {
+  const [prefs] = usePrefs();
+  const [reveal, setReveal] = useState(false);
+  const blurred = !!s.nsfw && prefs.blurNsfw && !reveal;
+  const title = titleOf(s);
+  const sub = subtitleOf(s);
+  const TypeIcon = SUBJECT_ICONS[s.type];
+  const meta = [
+    s.platform,
+    s.date,
+    s.eps ? `${s.eps} 话` : null,
+    s.volumes ? `${s.volumes} 卷` : null,
+    s.airWeekday && s.type === SubjectType.Anime ? `每${WEEKDAY_LABELS[s.airWeekday]}` : null,
+  ].filter(Boolean);
+
+  return (
+    <div className="relative overflow-hidden">
+      <div className="absolute inset-0">
+        <Cover images={s.images} width={400} alt="" className="size-full bg-transparent" imgClassName="scale-125 blur-3xl opacity-40 dark:opacity-30" />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/75 to-background" />
+      </div>
+      <div className="relative mx-auto flex max-w-[1180px] gap-8 px-8 pt-8 pb-8">
+        <div className="relative shrink-0">
+          <button type="button" onClick={() => !blurred && openLightbox(s.images, title)} aria-label="查看大图">
+            <Cover
+              images={s.images}
+              width={400}
+              alt={title}
+              blur={blurred}
+              fallbackIcon={TypeIcon}
+              className="aspect-[5/7] w-[200px] rounded-xl shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
+            />
+          </button>
+          {blurred && (
+            <Button size="sm" variant="secondary" className="absolute bottom-3 left-1/2 -translate-x-1/2" onClick={() => setReveal(true)}>
+              <Eye className="size-3.5" />
+              显示封面
+            </Button>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-1.5 py-0.5 font-medium text-foreground/80">
+              <TypeIcon className="size-3" />
+              {SUBJECT_LABELS[s.type]}
+            </span>
+            {meta.map((m, i) => (
+              <span key={i}>{m}</span>
+            ))}
+            {s.nsfw && <span className="rounded bg-destructive/15 px-1.5 py-0.5 font-medium text-destructive">R18</span>}
+          </div>
+          <h1 className="selectable mt-2 text-[28px] leading-tight font-bold tracking-tight">{title}</h1>
+          {sub && <div className="selectable mt-1 text-sm text-muted-foreground">{sub}</div>}
+
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+            {s.score ? (
+              <div className="flex items-center gap-3">
+                <span className="text-[34px] leading-none font-bold tabular-nums">{s.score.toFixed(1)}</span>
+                <div className="text-xs leading-relaxed text-muted-foreground">
+                  <div className="font-medium text-foreground/80">{RATING_LABELS[Math.round(s.score)]}</div>
+                  <div>
+                    {s.rank ? `#${s.rank} · ` : ""}
+                    {compactNumber(s.votes)} 人评分
+                  </div>
+                </div>
+                {s.ratingCount && <RatingSpark counts={s.ratingCount} />}
+              </div>
+            ) : (
+              <span className="text-sm text-muted-foreground">评分人数不足</span>
+            )}
+            {s.counts && (
+              <div className="flex gap-4 text-xs text-muted-foreground">
+                <Count n={s.counts.doing} label={statusLabel(3, s.type)} />
+                <Count n={s.counts.done} label={statusLabel(2, s.type)} />
+                <Count n={s.counts.wish} label={statusLabel(1, s.type)} />
+              </div>
+            )}
+          </div>
+
+          {s.metaTags.length > 0 && (
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              {s.metaTags.slice(0, 10).map((t) => (
+                <span key={t} className="rounded-md bg-foreground/8 px-2 py-0.5 text-xs text-foreground/75">
+                  {t}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
+            <StatusDropdown card={s} interest={interest} size="lg" className="min-w-32" />
+            <MyRating s={s} interest={interest} />
+            <Button variant="ghost" onClick={() => void openUrl(bgmSubjectUrl(s.id))}>
+              <ExternalLink className="size-4" />
+              Bangumi
+            </Button>
+          </div>
+          {interest && isEpisodic(s.type) && eps.length > 0 && <HeroProgress s={s} eps={eps} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Count({ n, label }: { n: number; label: string }) {
+  return (
+    <span>
+      <span className="font-semibold text-foreground tabular-nums">{compactNumber(n)}</span> {label}
+    </span>
+  );
+}
+
+function RatingSpark({ counts }: { counts: number[] }) {
+  const max = Math.max(1, ...counts);
+  return (
+    <div className="flex h-8 items-end gap-[2px]" title="评分分布 1→10" aria-hidden>
+      {counts.map((c, i) => (
+        <span key={i} className="w-1.5 rounded-sm bg-star/70" style={{ height: `${Math.max(2, (c / max) * 32)}px` }} />
+      ))}
+    </div>
+  );
+}
+
+function MyRating({ s, interest }: { s: SubjectDetail; interest: Interest | null }) {
+  const { save } = useSaveInterest();
+  if (!interest) return null;
+  return (
+    <div className="flex items-center rounded-lg bg-foreground/5 px-3 py-1.5">
+      <RatingInput value={interest.rate} onChange={(v) => void save(s, { rate: v })} />
+    </div>
+  );
+}
+
+function HeroProgress({ s, eps }: { s: SubjectDetail; eps: Ep[] }) {
+  const p = computeProgress(eps, s.eps);
+  const { watch } = useEpisodeActions(s);
+  const syncing = useSyncing(s.id);
+  return (
+    <div className="mt-5 flex max-w-xl items-center gap-4">
+      <div className="flex-1">
+        <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
+          <span>
+            看到 <span className="font-semibold text-foreground tabular-nums">{p.watched}</span> / {p.total || "?"} 话
+          </span>
+          {p.next && !p.nextAired && p.nextAirdate && <span>下一话 {relativeDay(p.nextAirdate)}</span>}
+          {p.behind > 1 && <span className="text-st-hold">落后 {p.behind} 话</span>}
+          {syncing && <span className="text-muted-foreground/70">同步中…</span>}
+        </div>
+        <ProgressBar watched={p.watched} aired={p.aired} total={p.total} />
+      </div>
+      {p.next && (
+        <Button size="sm" variant={p.nextAired ? "default" : "outline"} onClick={() => watch(p.next!, eps)}>
+          看完第 {epCode(p.next)} 话
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function HeroSkeleton() {
+  return (
+    <div className="mx-auto flex max-w-[1180px] gap-8 px-8 pt-8">
+      <div className="aspect-[5/7] w-[200px] animate-pulse rounded-xl bg-muted" />
+      <div className="flex-1 space-y-3 pt-2">
+        <div className="h-4 w-40 animate-pulse rounded bg-muted" />
+        <div className="h-8 w-2/3 animate-pulse rounded bg-muted" />
+        <div className="h-4 w-1/3 animate-pulse rounded bg-muted" />
+        <div className="h-10 w-48 animate-pulse rounded bg-muted" />
+      </div>
+    </div>
+  );
+}
+
+// ===== 概览 =====
+
+function Overview({
+  home,
+  interest,
+  eps,
+  goTab,
+}: {
+  home: SubjectHome;
+  interest: Interest | null;
+  eps: Ep[];
+  goTab: (t: Tab) => void;
+}) {
+  const s = home.subject;
+  const [allInfo, setAllInfo] = useState(false);
+  const info = allInfo ? s.infobox : s.infobox.slice(0, 12);
+  const { user } = useAuthUser();
+  return (
+    <div className="space-y-12">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-8">
+          {s.summary ? (
+            <div>
+              <SectionTitle>简介</SectionTitle>
+              <RichText text={s.summary} collapseAt={360} />
+            </div>
+          ) : null}
+          {isEpisodic(s.type) && eps.length > 0 && (
+            <div>
+              <SectionTitle action={<TabLink onClick={() => goTab("episodes")}>剧集列表</TabLink>}>
+                {interest ? "我的进度" : "剧集"}
+              </SectionTitle>
+              <EpisodeGrid card={s} eps={eps} readOnly={!user} showSpecials={false} />
+              <EpisodeLegend />
+            </div>
+          )}
+          {interest && <MyNotes s={s} interest={interest} />}
+          {home.characters.length > 0 && (
+            <div>
+              <SectionTitle action={<TabLink onClick={() => goTab("characters")}>全部 {home.characters.length}</TabLink>}>
+                角色
+              </SectionTitle>
+              <CharactersGrid items={home.characters.slice(0, 8)} compact />
+            </div>
+          )}
+        </div>
+        <aside className="space-y-8">
+          {s.infobox.length > 0 && (
+            <div>
+              <SectionTitle>资料</SectionTitle>
+              <dl className="selectable space-y-2 text-[13px]">
+                {info.map((r, i) => (
+                  <div key={`${r.key}-${i}`} className="grid grid-cols-[76px_minmax(0,1fr)] gap-3">
+                    <dt className="text-muted-foreground">{r.key}</dt>
+                    <dd className="break-words">{r.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {s.infobox.length > 12 && (
+                <button type="button" onClick={() => setAllInfo((v) => !v)} className="mt-2 text-xs text-muted-foreground hover:text-foreground">
+                  {allInfo ? "收起" : `展开全部 ${s.infobox.length} 项`}
+                </button>
+              )}
+            </div>
+          )}
+          {s.tagList.length > 0 && (
+            <div>
+              <SectionTitle>大家的标签</SectionTitle>
+              <div className="flex flex-wrap gap-1.5">
+                {s.tagList.slice(0, 24).map((t) => (
+                  <span key={t.name} className="rounded-md bg-muted px-2 py-0.5 text-xs">
+                    {t.name}
+                    <span className="ml-1 text-muted-foreground tabular-nums">{t.count}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
+
+      {home.relations.length > 0 && (
+        <div>
+          <SectionTitle action={<TabLink onClick={() => goTab("relations")}>全部</TabLink>}>关联作品</SectionTitle>
+          <div className="poster-grid">
+            {home.relations.slice(0, 7).map((r) => (
+              <Poster key={r.subject.id} card={r.subject} caption={<span>{r.relation}</span>} />
+            ))}
+          </div>
+        </div>
+      )}
+      {home.comments.length > 0 && (
+        <div>
+          <SectionTitle action={<TabLink onClick={() => goTab("comments")}>更多吐槽</TabLink>}>吐槽</SectionTitle>
+          <div className="grid gap-x-8 md:grid-cols-2">
+            {home.comments.slice(0, 6).map((c) => (
+              <CommentRow key={c.id} c={c} subjectType={s.type} />
+            ))}
+          </div>
+        </div>
+      )}
+      {home.recs.length > 0 && (
+        <div>
+          <SectionTitle>看过的人也喜欢</SectionTitle>
+          <div className="poster-grid">
+            {home.recs.slice(0, 14).map((r) => (
+              <Poster key={r.id} card={r} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center justify-between">
+      <h3 className="text-[15px] font-semibold">{children}</h3>
+      {action}
+    </div>
+  );
+}
+
+function TabLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex items-center text-xs text-muted-foreground hover:text-foreground">
+      {children}
+      <ChevronRight className="size-3.5" />
+    </button>
+  );
+}
+
+function EpisodeLegend() {
+  return (
+    <div className="mt-3 flex gap-4 text-[11px] text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-primary" />看过</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-secondary ring-1 ring-border" />已播出</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-dashed border-muted-foreground/40" />未播出</span>
+      <span>点格子标记 · 「看到这里」批量</span>
+    </div>
+  );
+}
+
+/** 我的短评 / 标签 / 可见性 / 书籍进度 */
+function MyNotes({ s, interest }: { s: SubjectDetail; interest: Interest }) {
+  const { save } = useSaveInterest();
+  const [comment, setComment] = useState(interest.comment);
+  const [tags, setTags] = useState(interest.tags.join(" "));
+  useEffect(() => setComment(interest.comment), [interest.comment]);
+  useEffect(() => setTags(interest.tags.join(" ")), [interest.tags]);
+  const dirty = comment !== interest.comment || tags.trim() !== interest.tags.join(" ");
+  const isBook = s.type === SubjectType.Book;
+
+  return (
+    <div className="rounded-xl border bg-card p-4">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-[15px] font-semibold">我的收藏</h3>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Lock className="size-3.5" />
+          仅自己可见
+          <Switch checked={interest.private} onCheckedChange={(v) => void save(s, { private: v })} />
+        </label>
+      </div>
+      {isBook && (
+        <div className="mb-3 flex flex-wrap gap-6 text-sm">
+          <BookStepper label="话" value={interest.epStatus} total={s.eps} onChange={(v) => void save(s, { epStatus: v })} />
+          <BookStepper label="卷" value={interest.volStatus} total={s.volumes} onChange={(v) => void save(s, { volStatus: v })} />
+        </div>
+      )}
+      <Textarea
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        placeholder="写点短评…（会显示在 Bangumi 的吐槽箱）"
+        className="min-h-20 resize-none bg-background text-sm"
+        maxLength={380}
+      />
+      <div className="mt-2 flex items-center gap-2">
+        <input
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+          placeholder="我的标签，空格分隔"
+          className="h-8 flex-1 rounded-md border bg-background px-2.5 text-[13px] outline-none focus:border-primary/50"
+        />
+        <Button
+          size="sm"
+          disabled={!dirty}
+          onClick={() =>
+            void save(s, {
+              comment,
+              tags: tags.split(/\s+/).map((t) => t.trim()).filter(Boolean),
+            })
+          }
+        >
+          保存
+        </Button>
+      </div>
+      <div className="mt-2 text-[11px] text-muted-foreground">
+        {statusLabel(interest.type, s.type)} · 更新于 {timeAgo(interest.updatedAt)}
+      </div>
+    </div>
+  );
+}
+
+function BookStepper({
+  label,
+  value,
+  total,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  total?: number;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-muted-foreground">读到</span>
+      <Button size="icon-xs" variant="outline" disabled={value <= 0} onClick={() => onChange(value - 1)} aria-label="减一">
+        −
+      </Button>
+      <span className="min-w-10 text-center font-semibold tabular-nums">
+        {value}
+        {total ? <span className="font-normal text-muted-foreground">/{total}</span> : null}
+      </span>
+      <Button size="icon-xs" variant="outline" disabled={!!total && value >= total} onClick={() => onChange(value + 1)} aria-label="加一">
+        +
+      </Button>
+      <span className="text-muted-foreground">{label}</span>
+    </div>
+  );
+}
+
+// ===== 剧集 =====
+
+function EpisodesTab({ s, eps, loading }: { s: SubjectDetail; eps: Ep[]; loading: boolean }) {
+  const { user } = useAuthUser();
+  const { watch, watchUpTo, unwatch } = useEpisodeActions(s);
+  const main = useMemo(() => mainEpisodes(eps), [eps]);
+  const others = useMemo(() => eps.filter((e) => e.type !== 0).sort((a, b) => a.type - b.type || a.sort - b.sort), [eps]);
+  const today = dayKey();
+  const [open, setOpen] = useState<number | null>(null);
+
+  const row = (e: Ep) => {
+    const done = e.status === EpisodeStatus.Done;
+    const aired = isAired(e, today);
+    return (
+      <div key={e.id} className={cn("border-b last:border-b-0", !aired && "opacity-60")}>
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          {user ? (
+            <button
+              type="button"
+              onClick={() => void (done ? unwatch(e) : watch(e, eps))}
+              aria-label={done ? "撤销看过" : "标记看过"}
+              className={cn(
+                "flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors",
+                done ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40 hover:border-primary",
+              )}
+            >
+              {done && <span className="text-[11px] font-bold">✓</span>}
+            </button>
+          ) : null}
+          <span className="w-12 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">{epCode(e)}</span>
+          <button type="button" onClick={() => setOpen(open === e.id ? null : e.id)} className="min-w-0 flex-1 text-left">
+            <div className="truncate text-[13.5px]">{epTitle(e) || <span className="text-muted-foreground">（暂无标题）</span>}</div>
+            {e.nameCn && e.name && e.nameCn !== e.name && <div className="truncate text-xs text-muted-foreground">{e.name}</div>}
+          </button>
+          <span className="w-24 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
+            {e.airdate === today ? <span className="font-medium text-primary">今天</span> : e.airdate ?? ""}
+          </span>
+          <span className="inline-flex w-14 shrink-0 items-center justify-end gap-1 text-xs text-muted-foreground tabular-nums">
+            <MessageSquare className="size-3" />
+            {e.comments}
+          </span>
+          {user && e.type === 0 && !done && e.sort > 1 && (
+            <Button size="xs" variant="ghost" className="shrink-0" onClick={() => void watchUpTo(e, eps)}>
+              看到这里
+            </Button>
+          )}
+        </div>
+        {open === e.id && (
+          <div className="selectable px-4 pb-3 pl-[88px] text-xs leading-relaxed whitespace-pre-line text-muted-foreground">
+            {e.desc || "暂无简介"}
+            {e.duration && <div className="mt-1">时长 {e.duration}</div>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-8">
+      {loading && <Spinner label="读取全部剧集…" className="py-2" />}
+      <div>
+        <SectionTitle>本篇 · {main.length} 话</SectionTitle>
+        <div className="overflow-hidden rounded-xl border bg-card">
+          {main.map(row)}
+        </div>
+      </div>
+      {others.length > 0 && (
+        <div>
+          <SectionTitle>SP / OP / ED</SectionTitle>
+          <div className="overflow-hidden rounded-xl border bg-card">
+            {others.map(row)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===== 角色 =====
+
+function CharactersGrid({ items, compact }: { items: CharacterItem[]; compact?: boolean }) {
+  return (
+    <div className={cn("grid gap-3", compact ? "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(250px,1fr))]")}>
+      {items.map((c) => (
+        <div key={c.id} className="flex gap-3 rounded-xl border bg-card p-2.5">
+          <button type="button" onClick={() => nav.character(c.id)} className="shrink-0" aria-label={c.nameCn || c.name}>
+            <Cover images={c.images} width={200} alt="" portrait className="h-[72px] w-[54px] rounded-md" />
+          </button>
+          <div className="min-w-0 flex-1 py-0.5">
+            <div className="flex items-center gap-1.5">
+              <button type="button" onClick={() => nav.character(c.id)} className="truncate text-[13.5px] font-medium hover:text-primary">
+                {c.nameCn || c.name}
+              </button>
+              {c.role && ROLE_LABELS[c.role] && (
+                <span className={cn("shrink-0 rounded px-1 text-[10px] leading-4", c.role === 1 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+                  {ROLE_LABELS[c.role]}
+                </span>
+              )}
+            </div>
+            {c.nameCn && c.nameCn !== c.name && <div className="truncate text-xs text-muted-foreground">{c.name}</div>}
+            {c.casts.length > 0 && (
+              <div className="mt-1 truncate text-xs text-muted-foreground">
+                CV{" "}
+                {c.casts.map((p, i) => (
+                  <span key={p.id}>
+                    {i > 0 && "、"}
+                    <button type="button" onClick={() => nav.person(p.id)} className="text-foreground/80 hover:text-primary hover:underline">
+                      {p.nameCn || p.name}
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ===== 制作 =====
+
+function StaffTab({ home }: { home: SubjectHome }) {
+  const groups = useMemo(() => {
+    const m = new Map<string, { id: number; name: string }[]>();
+    for (const p of home.staff) {
+      for (const pos of p.positions.length ? p.positions : ["其他"]) {
+        const arr = m.get(pos) ?? [];
+        arr.push({ id: p.id, name: p.nameCn || p.name });
+        m.set(pos, arr);
+      }
+    }
+    return [...m.entries()];
+  }, [home.staff]);
+  return (
+    <dl className="grid gap-x-10 gap-y-2.5 text-[13.5px] md:grid-cols-2">
+      {groups.map(([pos, people]) => (
+        <div key={pos} className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
+          <dt className="text-muted-foreground">{pos}</dt>
+          <dd>
+            {people.map((p, i) => (
+              <span key={`${p.id}-${i}`}>
+                {i > 0 && "、"}
+                <button type="button" onClick={() => nav.person(p.id)} className="hover:text-primary hover:underline">
+                  {p.name}
+                </button>
+              </span>
+            ))}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// ===== 关联 =====
+
+function RelationsTab({ home }: { home: SubjectHome }) {
+  const groups = useMemo(() => {
+    const m = new Map<string, typeof home.relations>();
+    for (const r of home.relations) m.set(r.relation, [...(m.get(r.relation) ?? []), r]);
+    return [...m.entries()];
+  }, [home.relations]);
+  return (
+    <div className="space-y-10">
+      {groups.map(([rel, list]) => (
+        <div key={rel}>
+          <SectionTitle>
+            {rel} <span className="ml-1 text-sm font-normal text-muted-foreground">{list.length}</span>
+          </SectionTitle>
+          <div className="poster-grid">
+            {list.map((r) => (
+              <Poster
+                key={r.subject.id}
+                card={r.subject}
+                caption={
+                  <span className="inline-flex gap-2">
+                    <span>{SUBJECT_LABELS[r.subject.type]}</span>
+                    <ScoreText score={r.subject.score} />
+                  </span>
+                }
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+      {home.recs.length > 0 && (
+        <div>
+          <SectionTitle>看过的人也喜欢</SectionTitle>
+          <div className="poster-grid">
+            {home.recs.map((r) => (
+              <Poster key={r.id} card={r} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===== 吐槽 =====
+
+function CommentsTab({ home }: { home: SubjectHome }) {
+  const q = useComments(home.subject.id, true);
+  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
+  const total = q.data?.pages[0]?.total;
+  return (
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div>
+        <SectionTitle>吐槽{total ? <span className="ml-1.5 text-sm font-normal text-muted-foreground">{total}</span> : null}</SectionTitle>
+        {q.isPending ? (
+          <Spinner />
+        ) : q.error ? (
+          <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        ) : items.length === 0 ? (
+          <div className="text-sm text-muted-foreground">还没有人吐槽</div>
+        ) : (
+          <>
+            {items.map((c) => (
+              <CommentRow key={c.id} c={c} subjectType={home.subject.type} />
+            ))}
+            <LoadMore hasMore={!!q.hasNextPage} loading={q.isFetchingNextPage} onMore={() => void q.fetchNextPage()} />
+          </>
+        )}
+      </div>
+      {home.reviews.length > 0 && (
+        <aside>
+          <SectionTitle>评论</SectionTitle>
+          <div className="space-y-3">
+            {home.reviews.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => void openUrl(`https://bgm.tv/blog/${r.id}`)}
+                className="block w-full rounded-xl border bg-card p-3.5 text-left transition-colors hover:border-primary/40"
+              >
+                <div className="line-clamp-2 text-sm font-medium">{r.title}</div>
+                <div className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{r.summary}</div>
+                <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+                  <span>{r.user.name}</span>
+                  <span>·</span>
+                  <span>{r.replies} 回复</span>
+                  <ExternalLink className="ml-auto size-3" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </aside>
+      )}
+    </div>
+  );
+}
+
+function CommentRow({
+  c,
+  subjectType,
+}: {
+  c: SubjectHome["comments"][number];
+  subjectType: SubjectType;
+}) {
+  return (
+    <div className="flex gap-3 border-b py-3.5 last:border-b-0">
+      <img src={resolveCoverSrc(c.user.avatar)} alt="" className="size-8 shrink-0 rounded-full bg-muted object-cover" loading="lazy" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className="font-medium">{c.user.name}</span>
+          <StatusPill type={c.type} subjectType={subjectType} />
+          {c.rate > 0 && (
+            <span className="inline-flex items-center gap-0.5 text-star">
+              <Star className="size-3 fill-current" />
+              {c.rate}
+            </span>
+          )}
+          <span className="text-muted-foreground">{timeAgo(c.time)}</span>
+        </div>
+        <p className="selectable mt-1 text-[13.5px] leading-relaxed break-words whitespace-pre-line">{c.text}</p>
+      </div>
+    </div>
+  );
+}

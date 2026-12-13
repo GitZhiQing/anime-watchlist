@@ -1,71 +1,123 @@
 import { useEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Minus, Square, Copy, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight, Copy, Minus, Monitor, Moon, Search, Square, Sun, X } from "lucide-react";
+import { nav, useNav } from "@/app/nav";
+import { openPalette } from "@/components/layout/CommandPalette";
+import { useTheme, type ThemeMode } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 const appWindow = getCurrentWindow();
 
+const NEXT_THEME: Record<ThemeMode, ThemeMode> = { system: "dark", dark: "light", light: "system" };
+const THEME_LABEL: Record<ThemeMode, string> = { system: "跟随系统", dark: "暗色", light: "亮色" };
+
+/** 内容区顶栏：可拖拽 + 前进后退 + 搜索入口 + 主题 + 窗口控制 */
 export function TitleBar() {
+  const { canBack, canForward } = useNav();
   const [maximized, setMaximized] = useState(false);
+  const [theme, setTheme] = useTheme();
 
   useEffect(() => {
-    const unlisten = appWindow.onResized(async () => {
-      setMaximized(await appWindow.isMaximized());
-    });
-    appWindow.isMaximized().then(setMaximized);
-    return () => {
-      void unlisten.then((u) => u());
-    };
+    const un = appWindow.onResized(async () => setMaximized(await appWindow.isMaximized()));
+    void appWindow.isMaximized().then(setMaximized);
+    return () => void un.then((u) => u());
   }, []);
 
+  const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
+
   return (
-    <div
-      data-tauri-drag-region
-      className="flex h-10 shrink-0 items-center justify-between border-b border-border bg-background px-3 select-none"
-    >
-      <span
-        data-tauri-drag-region
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-sidebar-foreground"
-      >
-        <img src="/logo.png" alt="" className="size-5 rounded" />
-        追番计划
-      </span>
-      <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          onClick={() => void appWindow.minimize()}
-          title="最小化"
-          aria-label="最小化"
+    <div data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 pl-4 select-none">
+      <div className="flex items-center gap-0.5">
+        <NavBtn label="后退 (Alt+←)" disabled={!canBack} onClick={nav.back}>
+          <ChevronLeft className="size-4.5" />
+        </NavBtn>
+        <NavBtn label="前进 (Alt+→)" disabled={!canForward} onClick={nav.forward}>
+          <ChevronRight className="size-4.5" />
+        </NavBtn>
+      </div>
+
+      <div data-tauri-drag-region className="flex flex-1 justify-center px-4">
+        <button
+          type="button"
+          onClick={openPalette}
+          className="flex h-8 w-full max-w-md items-center gap-2 rounded-lg border border-transparent bg-muted/70 px-3 text-[13px] text-muted-foreground transition-colors hover:border-border hover:bg-muted"
         >
-          <Minus className="size-4" aria-hidden="true" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          onClick={() => void appWindow.toggleMaximize()}
-          title="最大化/还原"
-          aria-label={maximized ? "还原窗口" : "最大化窗口"}
-        >
-          {maximized ? (
-            <Copy className="size-3" aria-hidden="true" />
-          ) : (
-            <Square className="size-3" aria-hidden="true" />
-          )}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 hover:bg-destructive hover:text-destructive-foreground"
-          onClick={() => void appWindow.close()}
-          title="关闭"
-          aria-label="关闭"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </Button>
+          <Search className="size-3.5" />
+          <span className="flex-1 text-left">搜索条目、我的收藏…</span>
+          <kbd className="rounded border bg-background/60 px-1.5 font-sans text-[10px] font-medium">
+            Ctrl K
+          </kbd>
+        </button>
+      </div>
+
+      <div className="flex items-center">
+        <NavBtn label={`主题：${THEME_LABEL[theme]}（点击切换）`} onClick={() => setTheme(NEXT_THEME[theme])}>
+          <ThemeIcon className="size-4" />
+        </NavBtn>
+        <div className="ml-2 flex h-12 items-stretch">
+          <WinBtn label="最小化" onClick={() => void appWindow.minimize()}>
+            <Minus className="size-4" />
+          </WinBtn>
+          <WinBtn label={maximized ? "还原" : "最大化"} onClick={() => void appWindow.toggleMaximize()}>
+            {maximized ? <Copy className="size-3.5" /> : <Square className="size-3.5" />}
+          </WinBtn>
+          <WinBtn label="关闭" danger onClick={() => void appWindow.close()}>
+            <X className="size-4.5" />
+          </WinBtn>
+        </div>
       </div>
     </div>
+  );
+}
+
+function NavBtn({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-35"
+    >
+      {children}
+    </button>
+  );
+}
+
+function WinBtn({
+  label,
+  danger,
+  onClick,
+  children,
+}: {
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "flex w-11 items-center justify-center text-muted-foreground transition-colors",
+        danger ? "hover:bg-[#e81123] hover:text-white" : "hover:bg-muted hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
   );
 }

@@ -1,288 +1,231 @@
-// 统计页：全部数据来自本地收藏缓存（computeStats 纯函数聚合，零请求）。
-// 紧凑分区布局（KPI 数字行 + 迷你条 + 纵向直方图），零图表库依赖。
 import { useMemo } from "react";
-import { BarChart3, Search, Settings } from "lucide-react";
-import { PageLayout } from "@/components/layout/PageLayout";
+import { BarChart3, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { computeStats, type StatsBar } from "@/lib/stats";
+import { EmptyState, ErrorState, PageHeader, PageScroll, Spinner } from "@/components/page";
+import { STATUS_VISUAL } from "@/components/subject/meta";
+import { nav } from "@/app/nav";
+import { useLibraryIndex } from "@/app/library-context";
 import { useAuthUser } from "@/hooks/useAuthUser";
+import { useLibrary } from "@/lib/queries";
+import { computeStats, type Bar } from "@/lib/stats";
 import { cn } from "@/lib/utils";
-import type { SubjectType, UserCollection } from "@/types/bgm";
-import type { PageKey } from "@/App";
+import type { CollectionType } from "@/types/bgm";
 
-/** 迷你条形行：标签 | 计数 | 固定宽度短条（不铺满，避免量柱过长），行高 20px */
-function MiniBarRow({
-  label,
-  value,
-  max,
-  colorClass,
-  suffix,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  colorClass?: string;
-  /** 条后的附加小字（如类型占比的百分比） */
-  suffix?: string;
-}) {
+export function StatsPage() {
+  const { user } = useAuthUser();
+  const lib = useLibraryIndex();
+  const q = useLibrary();
+  const s = useMemo(() => (lib ? computeStats(lib.entries) : null), [lib]);
+
+  if (!user)
+    return (
+      <PageScroll>
+        <PageHeader title="统计" />
+        <EmptyState
+          icon={BarChart3}
+          title="登录后生成你的追番数据"
+          action={
+            <Button onClick={() => nav.root("settings")}>
+              <LogIn className="size-4" />
+              登录 Bangumi
+            </Button>
+          }
+        />
+      </PageScroll>
+    );
+
+  if (q.error && !s)
+    return (
+      <PageScroll>
+        <PageHeader title="统计" />
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      </PageScroll>
+    );
+  if (!s) return <Spinner />;
+
+  const diff = s.myAvg != null && s.communityAvg != null ? s.myAvg - s.communityAvg : null;
+  const maxRate = Math.max(1, ...s.rateBars.map((b) => b.value));
+  const maxYear = Math.max(1, ...s.yearBars.map((b) => b.value));
+
   return (
-    <div className="flex h-5 items-center gap-2 text-xs">
-      <span className="w-12 shrink-0 truncate text-muted-foreground" title={label}>
-        {label}
-      </span>
-      <span className="w-8 shrink-0 text-right tabular-nums">{value}</span>
-      <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-muted/60">
-        <div
-          className={cn("h-full rounded-full bg-primary/80", colorClass)}
-          style={{ width: `${max > 0 ? (value / max) * 100 : 0}%` }}
+    <PageScroll className="max-w-[1100px]">
+      <PageHeader title="统计" subtitle="根据你的 Bangumi 收藏实时计算" />
+
+      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi label="收藏" value={s.total} unit="部" />
+        <Kpi label="看过的话数" value={s.episodesWatched} unit="话" sub={`约 ${s.hoursEstimate} 小时`} />
+        <Kpi
+          label="我的平均分"
+          value={s.myAvg != null ? s.myAvg.toFixed(2) : "—"}
+          sub={s.communityAvg != null ? `同批条目站内均分 ${s.communityAvg.toFixed(2)}` : `${s.ratedCount} 部已评分`}
+        />
+        <Kpi
+          label="今年看完"
+          value={s.doneThisYear}
+          unit="部"
+          sub={
+            diff != null
+              ? diff > 0.3
+                ? `打分比大众宽松 ${diff.toFixed(1)}`
+                : diff < -0.3
+                  ? `打分比大众严格 ${(-diff).toFixed(1)}`
+                  : "打分和大众差不多"
+              : undefined
+          }
         />
       </div>
-      {suffix && (
-        <span className="text-[10px] text-muted-foreground tabular-nums">
-          {suffix}
-        </span>
-      )}
-    </div>
+
+      <div className="mb-8 grid gap-3 md:grid-cols-2">
+        <Panel title="收藏状态">
+          <StackBar bars={s.byStatus} />
+          <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
+            {s.byStatus.map((b) => (
+              <LegendRow key={b.key} bar={b} dot={STATUS_VISUAL[Number(b.key) as CollectionType].dot} total={s.total} />
+            ))}
+          </div>
+        </Panel>
+        <Panel title="条目类型">
+          <div className="space-y-2.5">
+            {s.byType.map((b) => (
+              <HBar key={b.key} bar={b} max={s.total} />
+            ))}
+          </div>
+        </Panel>
+      </div>
+
+      <div className="mb-8 grid gap-3 md:grid-cols-[3fr_2fr]">
+        <Panel title="我的评分分布" hint={`${s.ratedCount} 部已评分`}>
+          <div className="flex h-40 items-end gap-1.5" role="img" aria-label="评分分布直方图">
+            {s.rateBars.map((b) => (
+              <div key={b.key} className="flex flex-1 flex-col items-center gap-1">
+                <span className="text-[11px] text-muted-foreground tabular-nums">{b.value || ""}</span>
+                <div
+                  className="w-full rounded-t-md bg-primary/80 transition-all"
+                  style={{ height: `${(b.value / maxRate) * 112}px`, minHeight: b.value ? 3 : 0 }}
+                />
+                <span className="text-xs text-muted-foreground tabular-nums">{b.label}</span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+        <Panel title="口味画像" hint="看过与在看里最常见的标签">
+          {s.topTags.length === 0 ? (
+            <div className="text-sm text-muted-foreground">数据不足</div>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {s.topTags.map((t, i) => (
+                <span
+                  key={t.key}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-xs",
+                    i < 3 ? "bg-primary/15 font-medium text-primary" : "bg-muted text-foreground/80",
+                  )}
+                >
+                  {t.label}
+                  <span className="ml-1 opacity-60 tabular-nums">{t.value}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </Panel>
+      </div>
+
+      <Panel title="开播年份" hint="收藏条目按开播年份分布">
+        <div className="flex h-36 items-end gap-1" role="img" aria-label="开播年份分布">
+          {s.yearBars.map((b) => (
+            <div key={b.key} className="group flex min-w-0 flex-1 flex-col items-center gap-1" title={`${b.label}：${b.value} 部`}>
+              <span className="text-[10px] text-muted-foreground opacity-0 tabular-nums group-hover:opacity-100">
+                {b.value}
+              </span>
+              <div
+                className="w-full rounded-t bg-foreground/25 transition-colors group-hover:bg-primary"
+                style={{ height: `${(b.value / maxYear) * 100}px`, minHeight: 2 }}
+              />
+              <span className="w-full truncate text-center text-[10px] text-muted-foreground tabular-nums">
+                {b.label.length === 4 ? `'${b.label.slice(2)}` : b.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    </PageScroll>
   );
 }
 
-/** KPI 数字块：大数字 + 标签 + 可选副行 */
 function Kpi({
-  value,
   label,
+  value,
+  unit,
   sub,
-  subClass,
 }: {
-  value: string;
   label: string;
+  value: number | string;
+  unit?: string;
   sub?: string;
-  subClass?: string;
 }) {
   return (
-    <div className="min-w-0 space-y-0.5 px-3 first:pl-0">
-      <p className="truncate text-2xl leading-none font-semibold tabular-nums">
-        {value}
-      </p>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      {sub && (
-        <p className={cn("text-[10px] text-muted-foreground", subClass)}>
-          {sub}
-        </p>
-      )}
+    <div className="rounded-xl border bg-card p-4">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="mt-1.5 flex items-baseline gap-1">
+        <span className="text-[28px] leading-none font-bold tabular-nums">{value}</span>
+        {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
+      </div>
+      {sub && <div className="mt-1.5 truncate text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
 
-/** 评分纵向直方图：10 列高度 ∝ 数量，柱顶标计数、柱底标分数。
- *  视觉图表对读屏不可达——外层 role="img" 提供一次可读的概要。 */
-function RatingHistogram({ data }: { data: StatsBar[] }) {
-  const max = Math.max(1, ...data.map((d) => d.value));
-  const rated = data.reduce((s, d) => s + d.value, 0);
+function Panel({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div role="img" aria-label={`我的评分分布直方图，共 ${rated} 条已评，横轴 1 到 10 分`}>
-      <div className="flex h-24 items-end gap-1.5">
-        {data.map((d) => (
+    <div className="rounded-xl border bg-card p-5">
+      <div className="mb-4 flex items-baseline gap-2">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function StackBar({ bars }: { bars: Bar[] }) {
+  const total = bars.reduce((n, b) => n + b.value, 0) || 1;
+  return (
+    <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+      {bars.map((b) =>
+        b.value ? (
           <div
-            key={d.label}
-            className="flex h-full flex-1 flex-col justify-end gap-0.5"
-            title={`${d.label}：${d.value} 部`}
-          >
-            {d.value > 0 && (
-              <span className="text-center text-[10px] leading-none text-muted-foreground tabular-nums">
-                {d.value}
-              </span>
-            )}
-            <div
-              className="rounded-t-sm bg-amber-500/75"
-              style={{
-                height: `${d.value > 0 ? Math.max(8, (d.value / max) * 100) : 2}%`,
-                minHeight: 2,
-              }}
-            />
-          </div>
-        ))}
-      </div>
-      <div className="mt-1 flex gap-1.5">
-        {data.map((d) => (
-          <span
-            key={d.label}
-            className="flex-1 text-center text-[10px] leading-none text-muted-foreground tabular-nums"
-          >
-            {d.label.replace(" 分", "")}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function SectionTitle({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between">
-      <h2 className="text-sm font-medium">{children}</h2>
-      {aside && (
-        <span className="text-xs text-muted-foreground">{aside}</span>
+            key={b.key}
+            className={STATUS_VISUAL[Number(b.key) as CollectionType].dot}
+            style={{ width: `${(b.value / total) * 100}%` }}
+            title={`${b.label} ${b.value}`}
+          />
+        ) : null,
       )}
     </div>
   );
 }
 
-interface StatsPageProps {
-  bySubjectType: Partial<Record<SubjectType, UserCollection[]>>;
-  onNavigate: (page: PageKey) => void;
+function LegendRow({ bar, dot, total }: { bar: Bar; dot: string; total: number }) {
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className={cn("size-2 rounded-full", dot)} />
+      <span>{bar.label}</span>
+      <span className="ml-auto font-medium tabular-nums">{bar.value}</span>
+      <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+        {total ? Math.round((bar.value / total) * 100) : 0}%
+      </span>
+    </div>
+  );
 }
 
-export function StatsPage({ bySubjectType, onNavigate }: StatsPageProps) {
-  const { user } = useAuthUser();
-  const stats = useMemo(() => computeStats(bySubjectType), [bySubjectType]);
-
-  if (stats.total === 0) {
-    return (
-      <PageLayout title="统计">
-        <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
-          <BarChart3 className="size-10 text-muted-foreground/60" />
-          <div className="space-y-1">
-            <p className="text-sm font-medium">
-              {user ? "还没有可统计的收藏" : "登录后查看你的追番统计"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {user
-                ? "收藏一些条目后，这里会展示收藏分布与评分趋势"
-                : "统计基于你的 Bangumi 收藏，登录并加载后自动生成"}
-            </p>
-          </div>
-          {user ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onNavigate("collection")}
-            >
-              <Search className="size-4" /> 去找番
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => onNavigate("config")}>
-              <Settings className="size-4" /> 去认证
-            </Button>
-          )}
-        </div>
-      </PageLayout>
-    );
-  }
-
-  const rateDiff =
-    stats.myAvg !== null && stats.communityAvg !== null
-      ? stats.myAvg - stats.communityAvg
-      : null;
-  const shelfMax = Math.max(1, ...stats.shelfBars.map((b) => b.value));
-  const typeMax = Math.max(1, ...stats.typeBars.map((b) => b.value));
-  const yearMax = Math.max(1, ...stats.yearBars.map((b) => b.value));
-
+function HBar({ bar, max }: { bar: Bar; max: number }) {
   return (
-    <PageLayout
-      title={
-        <>
-          统计
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            共 {stats.total} 条收藏
-          </span>
-        </>
-      }
-    >
-      <div className="mx-auto max-w-3xl divide-y divide-border">
-        {/* KPI 行：总览数字，替代原「我 vs 大众」卡片 */}
-        <div className="grid grid-cols-2 gap-y-4 pb-5 sm:grid-cols-4 sm:divide-x sm:divide-border">
-          <Kpi value={String(stats.total)} label="总收藏" />
-          <Kpi value={String(stats.doingCount)} label="在看" />
-          <Kpi
-            value={stats.myAvg !== null ? stats.myAvg.toFixed(1) : "—"}
-            label="我的均分"
-            sub={
-              stats.communityAvg !== null
-                ? `大众 ${stats.communityAvg.toFixed(1)}`
-                : undefined
-            }
-          />
-          <Kpi
-            value={rateDiff !== null ? `${rateDiff > 0 ? "+" : ""}${rateDiff.toFixed(1)}` : "—"}
-            label="比大众"
-            sub={
-              rateDiff === null
-                ? "评分后可对比"
-                : rateDiff > 0
-                  ? "口味更偏爱"
-                  : rateDiff < 0
-                    ? "打分更严格"
-                    : "与大众一致"
-            }
-            subClass={
-              rateDiff === null || rateDiff === 0
-                ? undefined
-                : rateDiff > 0
-                  ? "text-orange-500 dark:text-orange-400"
-                  : "text-sky-500 dark:text-sky-400"
-            }
-          />
-        </div>
-
-        {/* 构成：收藏夹 + 类型双列迷你条 */}
-        <section className="space-y-2 py-5">
-          <SectionTitle aside={`已评 ${stats.ratedCount} / ${stats.total}`}>
-            构成
-          </SectionTitle>
-          <div className="grid gap-x-10 gap-y-1 sm:grid-cols-2">
-            <div className="space-y-0.5">
-              {stats.shelfBars.map((b) => (
-                <MiniBarRow key={b.label} {...b} max={shelfMax} />
-              ))}
-            </div>
-            <div className="space-y-0.5">
-              {stats.typeBars.map((b) => (
-                <MiniBarRow
-                  key={b.label}
-                  {...b}
-                  max={typeMax}
-                  suffix={`${Math.round((b.value / stats.total) * 100)}%`}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* 评分分布：纵向直方图 */}
-        <section className="space-y-2 py-5">
-          <SectionTitle
-            aside={
-              stats.myAvg !== null
-                ? `平均 ${stats.myAvg.toFixed(1)} 分`
-                : "还没有评过分的收藏"
-            }
-          >
-            我的评分分布
-          </SectionTitle>
-          <RatingHistogram data={stats.rateBars} />
-        </section>
-
-        {/* 开播年份分布：年份多时双列 */}
-        <section className="space-y-2 py-5">
-          <SectionTitle aside="按条目开播日期（未定档不计）">
-            开播年份分布
-          </SectionTitle>
-          {stats.yearBars.length > 0 ? (
-            <div
-              className={cn(
-                "grid gap-x-10 gap-y-0.5",
-                stats.yearBars.length > 8 && "sm:grid-cols-2",
-              )}
-            >
-              {stats.yearBars.map((b) => (
-                <MiniBarRow key={b.label} {...b} max={yearMax} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">暂无数据</p>
-          )}
-        </section>
+    <div className="flex items-center gap-3 text-sm">
+      <span className="w-12 shrink-0 text-muted-foreground">{bar.label}</span>
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary/80" style={{ width: `${(bar.value / Math.max(1, max)) * 100}%` }} />
       </div>
-    </PageLayout>
+      <span className="w-8 text-right font-medium tabular-nums">{bar.value}</span>
+    </div>
   );
 }

@@ -3,20 +3,21 @@ import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ThemedToaster } from "@/components/layout/ThemedToaster";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import App from "./App";
 import { buildQueryClient } from "@/lib/queries";
+import { initTheme } from "@/lib/theme";
 import "./globals.css";
 
+initTheme();
 const queryClient = buildQueryClient();
 
-/** 根级错误兜底：顶层渲染异常时给出整页提示 + 重载入口，避免无提示白屏 */
+/** 根级错误兜底：顶层渲染异常时给出整页提示 + 重载入口 */
 function RootErrorFallback({ error }: { error: Error }) {
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-3 bg-background p-8 text-foreground">
       <p className="text-sm font-medium">界面渲染出错</p>
-      <p className="max-w-lg break-all text-center text-xs text-muted-foreground">
-        {error.message}
-      </p>
+      <p className="max-w-lg text-center text-xs break-all text-muted-foreground">{error.message}</p>
       <button
         type="button"
         onClick={() => location.reload()}
@@ -32,7 +33,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary fallback={(error) => <RootErrorFallback error={error} />}>
       <QueryClientProvider client={queryClient}>
-        <App />
+        <TooltipProvider delayDuration={400}>
+          <App />
+        </TooltipProvider>
         <ThemedToaster />
       </QueryClientProvider>
     </ErrorBoundary>

@@ -1,129 +1,121 @@
-// 统计聚合（纯函数，零请求）：输入为收藏列表缓存（App 的 bySubjectType），
-// 输出统计页各卡片的数据。渲染层只做展示，不重复计算。
-import {
-  COLLECTION_LABELS,
-  COLLECTION_ORDER,
-  SUBJECT_LABELS,
-  SUBJECT_TYPES,
-  CollectionType,
-} from "@/types/bgm";
-import type { SubjectType, UserCollection } from "@/types/bgm";
+// 统计聚合（纯函数，零请求）：输入为收藏全集，输出统计页各区块数据。
+import { CollectionType, SubjectType, SUBJECT_TYPES } from "@/types/bgm";
+import { STATUS_ORDER, SUBJECT_LABELS, statusLabel, type Entry } from "@/lib/model";
 
-/** 单条横向条形数据；colorClass 为条的颜色类（缺省 bg-primary） */
-export interface StatsBar {
+export interface Bar {
+  key: string;
   label: string;
   value: number;
-  colorClass?: string;
 }
 
 export interface StatsResult {
   total: number;
-  /** 在看/想看数（KPI 行用） */
-  doingCount: number;
-  wishCount: number;
-  /** 收藏夹分布（想看/看过/在看/搁置/抛弃） */
-  shelfBars: StatsBar[];
-  /** 条目类型占比（动画/书籍/…） */
-  typeBars: StatsBar[];
-  /** 我的评分分布（1~10 分，仅统计已评分） */
-  rateBars: StatsBar[];
-  /** 已评分数与我的均分 */
+  byStatus: Bar[];
+  byType: Bar[];
+  /** 1~10 分各档数量 */
+  rateBars: Bar[];
   ratedCount: number;
   myAvg: number | null;
-  /** 收藏条目的社区评分均分（评分缺失不计） */
+  /** 同一批已评分条目的站内均分（对比口径一致） */
   communityAvg: number | null;
-  /** 开播年份分布（按条目 date 统计——v0 收藏接口无 created_at，加入时间不可得；未定档不计） */
-  yearBars: StatsBar[];
+  yearBars: Bar[];
+  /** 动画/三次元累计看过的话数（收藏进度之和） */
+  episodesWatched: number;
+  /** 按 24 分钟/话估算的时长（小时） */
+  hoursEstimate: number;
+  /** 看过/在看条目里出现最多的标签 */
+  topTags: Bar[];
+  /** 今年标记看过的数量（按收藏更新时间近似） */
+  doneThisYear: number;
 }
 
-/** 收藏夹条形配色（软色系，与徽标风格协调） */
-const SHELF_COLORS: Record<number, string> = {
-  1: "bg-sky-500", // 想看
-  2: "bg-violet-500", // 看过
-  3: "bg-emerald-500", // 在看
-  4: "bg-amber-500", // 搁置
-  5: "bg-rose-500", // 抛弃
-};
-
-/** 条目类型条形配色（沿用类型徽标同色系） */
-const TYPE_COLORS: Record<number, string> = {
-  1: "bg-sky-500", // 书籍
-  2: "bg-emerald-500", // 动画
-  3: "bg-pink-500", // 音乐
-  4: "bg-violet-500", // 游戏
-  6: "bg-amber-500", // 三次元
-};
-
-export function computeStats(
-  bySubjectType: Partial<Record<SubjectType, UserCollection[]>>,
-): StatsResult {
-  const all: UserCollection[] = SUBJECT_TYPES.flatMap(
-    (t) => bySubjectType[t] ?? [],
-  );
-
-  // 收藏夹分布
-  const shelfBars = COLLECTION_ORDER.map((type) => ({
-    label: COLLECTION_LABELS[type as CollectionType],
-    value: all.filter((c) => c.type === type).length,
-    colorClass: SHELF_COLORS[type],
+export function computeStats(entries: Entry[]): StatsResult {
+  const byStatus = STATUS_ORDER.map((t) => ({
+    key: String(t),
+    label: statusLabel(t),
+    value: entries.filter((e) => e.interest.type === t).length,
   }));
-
-  // 类型占比
-  const typeBars = SUBJECT_TYPES.map((t) => ({
+  const byType = SUBJECT_TYPES.map((t) => ({
+    key: String(t),
     label: SUBJECT_LABELS[t],
-    value: (bySubjectType[t] ?? []).length,
-    colorClass: TYPE_COLORS[t],
+    value: entries.filter((e) => e.subject.type === t).length,
   })).filter((b) => b.value > 0);
 
-  // 我的评分分布（1~10）
+  const rated = entries.filter((e) => e.interest.rate > 0);
   const rateCounts = new Array(11).fill(0) as number[];
-  for (const c of all) {
-    if (c.rate > 0) rateCounts[Math.min(10, Math.round(c.rate))] += 1;
-  }
-  const rated = all.filter((c) => c.rate > 0);
+  for (const e of rated) rateCounts[Math.min(10, Math.max(1, Math.round(e.interest.rate)))]++;
   const rateBars = Array.from({ length: 10 }, (_, i) => ({
-    label: `${i + 1} 分`,
+    key: String(i + 1),
+    label: String(i + 1),
     value: rateCounts[i + 1],
   }));
   const myAvg = rated.length
-    ? rated.reduce((s, c) => s + c.rate, 0) / rated.length
+    ? rated.reduce((s, e) => s + e.interest.rate, 0) / rated.length
+    : null;
+  const ratedScored = rated.filter((e) => (e.subject.score ?? 0) > 0);
+  const communityAvg = ratedScored.length
+    ? ratedScored.reduce((s, e) => s + (e.subject.score ?? 0), 0) / ratedScored.length
     : null;
 
-  // 社区评分均分（收藏条目的 subject.score）
-  const scored = all.filter((c) => (c.subject?.score ?? 0) > 0);
-  const communityAvg = scored.length
-    ? scored.reduce((s, c) => s + (c.subject.score ?? 0), 0) / scored.length
-    : null;
-
-  // 开播年份分布（条目 date 的年份；未定档不计）。超过 15 个年份时早年合并为「更早」
   const byYear = new Map<number, number>();
-  for (const c of all) {
-    const d = c.subject?.date;
-    if (!d) continue;
-    const y = parseInt(d.slice(0, 4), 10);
-    if (!isNaN(y) && y > 1900 && y < 2100) byYear.set(y, (byYear.get(y) ?? 0) + 1);
+  for (const e of entries) {
+    const y = e.subject.date ? parseInt(e.subject.date.slice(0, 4), 10) : NaN;
+    if (y > 1900 && y < 2100) byYear.set(y, (byYear.get(y) ?? 0) + 1);
   }
   const years = [...byYear.entries()].sort((a, b) => a[0] - b[0]);
-  let yearBars: StatsBar[] = years.map(([y, n]) => ({ label: `${y}`, value: n }));
-  if (years.length > 15) {
-    const cut = years.length - 14; // 保留最近 14 个年份 + 「更早」
+  let yearBars: Bar[] = years.map(([y, n]) => ({ key: String(y), label: String(y), value: n }));
+  if (years.length > 20) {
+    const cut = years.length - 19;
     const earlier = years.slice(0, cut).reduce((s, [, n]) => s + n, 0);
-    yearBars = [
-      { label: "更早", value: earlier },
-      ...years.slice(cut).map(([y, n]) => ({ label: `${y}`, value: n })),
-    ];
+    yearBars = [{ key: "earlier", label: "更早", value: earlier }, ...yearBars.slice(cut)];
   }
 
+  const episodesWatched = entries
+    .filter((e) => e.subject.type === SubjectType.Anime || e.subject.type === SubjectType.Real)
+    .reduce(
+      (s, e) =>
+        s +
+        (e.interest.epStatus ||
+          (e.interest.type === CollectionType.Done ? (e.subject.eps ?? 0) : 0)),
+      0,
+    );
+
+  const tagCount = new Map<string, number>();
+  for (const e of entries) {
+    if (e.interest.type !== CollectionType.Done && e.interest.type !== CollectionType.Doing)
+      continue;
+    for (const t of (e.subject.tags ?? []).slice(0, 8)) {
+      // 过滤年份/季度/媒介/产地这类非口味标签
+      if (/^\d{4}|年|月|^TV$|^OVA$|^WEB$|^OAD$|剧场版|日本|中国|美国|漫画改|小说改|原创|动画/.test(t))
+        continue;
+      tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
+    }
+  }
+  const topTags = [...tagCount.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 14)
+    .map(([t, n]) => ({ key: t, label: t, value: n }));
+
+  const thisYear = new Date().getFullYear();
+  const doneThisYear = entries.filter(
+    (e) =>
+      e.interest.type === CollectionType.Done &&
+      e.interest.updatedAt > 0 &&
+      new Date(e.interest.updatedAt).getFullYear() === thisYear,
+  ).length;
+
   return {
-    total: all.length,
-    doingCount: all.filter((c) => c.type === CollectionType.Doing).length,
-    wishCount: all.filter((c) => c.type === CollectionType.Wish).length,
-    shelfBars,
-    typeBars,
+    total: entries.length,
+    byStatus,
+    byType,
     rateBars,
     ratedCount: rated.length,
     myAvg,
     communityAvg,
     yearBars,
+    episodesWatched,
+    hoursEstimate: Math.round((episodesWatched * 24) / 60),
+    topTags,
+    doneThisYear,
   };
 }

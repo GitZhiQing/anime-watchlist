@@ -1,11 +1,11 @@
-// 数据备份：把用户全部 5 类收藏（含评分/进度/备注/标签/私密标记）导出为本地 JSON 文件。
-// 数据源复用 collectionsQueryOptions（staleTime 内命中缓存零请求，否则走
-// getAllUserCollections 分页拉取）；写文件走应用自有 Rust 命令 write_text_file，
-// 目录选择走 plugin-dialog——不引入 fs 插件权限面。
+// 数据备份：把用户全部收藏（含评分/进度/备注/标签/私密标记）导出为本地 JSON 文件。
+// 数据源复用收藏全集缓存 libraryQueryOptions（staleTime 内命中缓存零请求）；
+// 写文件走应用自有 Rust 命令 write_text_file，目录选择走 plugin-dialog——不引入 fs 插件权限面。
+// 备份文件格式（schemaVersion 1，按 subject_type 分组）与旧版兼容。
 //
 // 恢复（导入）为**聚合恢复**：新增缺失收藏（POST + PATCH）与按需覆盖已存在条目
 // （PATCH），恢复收藏夹/评分/进度/卷数/备注/标签；上游 API 无删除端点，无法移除
-// 当前账号多出的收藏，也无法读取/恢复网页端的逐集勾选（无读取端点，见 docs/API.md）。
+// 当前账号多出的收藏。
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { QueryClient } from "@tanstack/react-query";
@@ -14,12 +14,12 @@ import {
   BgmError,
   mapWithConcurrency,
   patchCollection,
-  setCollection,
+  postCollection,
   type CollectionPatch,
 } from "@/lib/bgm";
-import { collectionsQueryOptions } from "@/lib/queries";
+import { libraryQueryOptions } from "@/lib/queries";
 import { SubjectType, SUBJECT_TYPES } from "@/types/bgm";
-import type { UserCollection } from "@/types/bgm";
+import type { V0UserCollection as UserCollection } from "@/types/bgm";
 
 /** 备份文件结构。schemaVersion 仅在结构破坏性变更时递增。 */
 export interface BackupPayload {
@@ -69,11 +69,8 @@ export async function collectBackupData(
   username: string,
   queryClient: QueryClient,
 ): Promise<BackupPayload> {
-  const lists = await Promise.all(
-    SUBJECT_TYPES.map((t) =>
-      queryClient.fetchQuery(collectionsQueryOptions(username, t)),
-    ),
-  );
+  const all = await queryClient.fetchQuery(libraryQueryOptions(username));
+  const lists = SUBJECT_TYPES.map((t) => all.filter((c) => c.subject_type === t));
   const collections: Partial<Record<SubjectType, UserCollection[]>> = {};
   SUBJECT_TYPES.forEach((t, i) => {
     collections[t] = lists[i];
@@ -181,12 +178,8 @@ export async function planRestore(
   payload: BackupPayload,
   queryClient: QueryClient,
 ): Promise<RestorePlan> {
-  const currentLists = await Promise.all(
-    SUBJECT_TYPES.map((t) =>
-      queryClient.fetchQuery(collectionsQueryOptions(username, t)),
-    ),
-  );
-  const currentIds = new Set(currentLists.flat().map((c) => c.subject_id));
+  const current = await queryClient.fetchQuery(libraryQueryOptions(username));
+  const currentIds = new Set(current.map((c) => c.subject_id));
   const toAdd: UserCollection[] = [];
   const toPatch: UserCollection[] = [];
   for (const t of SUBJECT_TYPES) {
@@ -237,7 +230,7 @@ async function patchEntry(c: UserCollection): Promise<{ tagsDropped: boolean }> 
 
 /** 新增一条收藏并恢复字段。POST 刚建收藏即 PATCH 偶发 404（服务端索引延迟）时重试一次。 */
 async function addWithPatch(c: UserCollection) {
-  await setCollection(c.subject_id, c.type);
+  await postCollection(c.subject_id, { type: c.type, private: c.private ?? true });
   try {
     return await patchEntry(c);
   } catch (e) {

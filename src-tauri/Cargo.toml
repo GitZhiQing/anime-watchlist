@@ -19,9 +19,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-# unsafe-headers：允许 JS 传 Origin:"" 抑制插件自动注入的 Origin。
-# Bangumi 旧站 /oauth/access_token 对跨源 Origin（如 http://tauri.localhost）返回 403 空响应。
-tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
 tauri-plugin-opener = "2"
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"

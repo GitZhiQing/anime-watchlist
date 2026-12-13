@@ -11,6 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  NO_ORIGIN,
   OAUTH_BASE,
   REDIRECT_URI,
   USER_AGENT,
@@ -21,9 +22,7 @@ import {
 } from "@/lib/bgm";
 import { StoreKeys, clearAuth, getStore, setStore, setStores } from "@/lib/store";
 import type { BgmUser, CallbackResult, OAuthTokenResponse } from "@/types/bgm";
-import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import type { Proxy } from "@tauri-apps/plugin-http";
-import { getProxy } from "@/lib/proxy";
+import { httpRequest } from "@/lib/http";
 
 export interface AuthInitResult {
   /** 当前已登录用户（缓存或刷新后重取）；null 表示未登录或会话失效。 */
@@ -99,7 +98,6 @@ async function exchangeCodeForToken(
   clientId: string,
   clientSecret: string,
   redirectUri: string,
-  proxy: Proxy | undefined,
 ): Promise<OAuthTokenResponse> {
   const body = new URLSearchParams({
     grant_type: "authorization_code",
@@ -113,21 +111,21 @@ async function exchangeCodeForToken(
   let lastErr: unknown;
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     try {
-      const res = await tauriFetch(`${OAUTH_BASE}/oauth/access_token`, {
+      const res = await httpRequest({
         method: "POST",
+        url: `${OAUTH_BASE}/oauth/access_token`,
         headers: {
           "User-Agent": USER_AGENT,
           "Content-Type": "application/x-www-form-urlencoded",
+          ...NO_ORIGIN,
         },
-        body,
-        connectTimeout: 10_000, // tauri-plugin-http 选项（ms）
-        signal: AbortSignal.timeout(20_000),
-        ...(proxy ? { proxy } : {}),
+        body: body.toString(),
+        timeoutMs: 20_000,
       });
-      if (res.ok) {
+      if (res.status >= 200 && res.status < 300) {
         // 2xx 但非 JSON（代理注入页面等）：确定性异常，重试无意义——
         // 落入外层 catch 会被误归类为「可重试网络错误」误导报错
-        const text = await res.text();
+        const text = res.body;
         try {
           return JSON.parse(text) as OAuthTokenResponse;
         } catch {
@@ -140,7 +138,7 @@ async function exchangeCodeForToken(
         // 4xx：确定性失败，不重试。透传 Bangumi 的 error_description。
         let msg = `换取令牌失败 (${res.status})`;
         try {
-          const err = await res.json();
+          const err = JSON.parse(res.body);
           msg = err?.error_description || err?.error || msg;
         } catch {
           /* ignore */
@@ -151,7 +149,7 @@ async function exchangeCodeForToken(
       lastErr = new Error(`网关错误 (${res.status})`);
     } catch (e) {
       if (e instanceof DefinitiveTokenError) throw e;
-      // fetch 层网络/超时 reject：可重试。
+      // 网络/超时（NetworkError）：可重试。
       lastErr = e;
     }
     if (attempt < delays.length) {
@@ -237,11 +235,6 @@ export function openAuthorizeUrl(url: string): Promise<void> {
   return openUrl(url);
 }
 
-/** 读取代理配置（供换 token 使用）。 */
-export function getOAuthProxy(): Promise<Proxy | undefined> {
-  return getProxy();
-}
-
 // 供 useOAuthFlow 复用的内部换 token 入口（不导出，避免与原 REDIRECT_URI 常量混用）。
 export async function exchangeAndStore(
   code: string,
@@ -249,13 +242,11 @@ export async function exchangeAndStore(
   clientSecret: string,
   redirectUri: string,
 ): Promise<void> {
-  const proxy = await getOAuthProxy();
   const token: OAuthTokenResponse = await exchangeCodeForToken(
     code,
     clientId,
     clientSecret,
     redirectUri,
-    proxy,
   );
   await storeTokens(token, redirectUri);
 }
