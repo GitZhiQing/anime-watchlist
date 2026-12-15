@@ -1,78 +1,39 @@
-// 最终图标：粉色渐变圆角方底 + 白色电视（天线）+ 屏内播放键 + 底部进度条（约 2/3 已看）
-// 由 scripts/icons.mjs 调用生成全部图标（npm run icons）。两个版本：
-//  - full：≥32px，带进度条、柔和投影与高光
-//  - tiny：≤24px（任务栏小图标、标题栏），去进度条/投影，电视放大，天线加粗
-
-const PINK_A = "#ff86a5";
-const PINK_B = "#e0456f";
-const INK = "#e0456f";
-
-/** 等边三角形（指向右）三个角统一圆角，重心落在 (cx,cy)，视觉中心再右移 4% */
-function roundedPlay(cx, cy, size, radius, fill) {
-  const h = size; // 三角形高（竖直边长）
-  const w = (h * Math.sqrt(3)) / 2; // 水平宽度
-  // 重心在距竖直边 w/3 处；整体右移 w*0.04 做视觉补偿
-  const gx = cx + w * 0.04;
-  const A = [gx - w / 3, cy - h / 2]; // 左上
-  const B = [gx + (2 * w) / 3, cy]; // 右尖
-  const C = [gx - w / 3, cy + h / 2]; // 左下
-  const pts = [A, B, C];
-  const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-  const dist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
-  // 每个角：从顶点沿两边各退 d，用二次贝塞尔以顶点为控制点连接
-  let d = "";
-  for (let i = 0; i < 3; i++) {
-    const P = pts[i], prev = pts[(i + 2) % 3], next = pts[(i + 1) % 3];
-    const k1 = radius / dist(P, prev), k2 = radius / dist(P, next);
-    const a = lerp(P, prev, k1), b = lerp(P, next, k2);
-    d += (i === 0 ? `M${a[0].toFixed(2)} ${a[1].toFixed(2)}` : ` L${a[0].toFixed(2)} ${a[1].toFixed(2)}`) +
-      ` Q${P[0].toFixed(2)} ${P[1].toFixed(2)} ${b[0].toFixed(2)} ${b[1].toFixed(2)}`;
-  }
-  return `<path d="${d} Z" fill="${fill}"/>`;
-}
-
-const gradient = (id, x1 = 0.15, x2 = 0.85) => `
-    <linearGradient id="bg${id}" x1="${x1}" y1="0" x2="${x2}" y2="1">
-      <stop offset="0" stop-color="${PINK_A}"/>
-      <stop offset="1" stop-color="${PINK_B}"/>
-    </linearGradient>`;
+// 电波猫：海盐薄荷色猫头、播放眼和眨眼，轮廓兼作深浅桌面上的贴纸描边。
+// 24px 以下和侧边栏去掉装饰，放大眼睛，让轮廓在任务栏里仍然清楚。
+const ink = "#14192e";
+const head = "M56 214 74 90Q79 56 108 75L198 133Q256 122 314 133L404 75Q433 56 438 90L456 214C483 253 494 316 470 360C443 411 374 437 256 437S69 411 42 360C18 316 29 253 56 214Z";
 
 function full(id = "F") {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>${gradient(id)}
-    <linearGradient id="sh${id}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/>
-      <stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
+  <defs>
+    <linearGradient id="mint${id}" x2=".25" y2="1">
+      <stop stop-color="#bbfff0"/>
+      <stop offset=".63" stop-color="#60f5cf"/>
+      <stop offset="1" stop-color="#27d4cf"/>
     </linearGradient>
-    <filter id="ds${id}" x="-20%" y="-20%" width="140%" height="150%">
-      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#8a1238" flood-opacity="0.28"/>
-    </filter>
+    <path id="cat${id}" d="${head}"/>
+    <path id="star${id}" d="M423 36Q435 36 438 57Q444 89 477 96Q510 105 477 116Q444 124 438 155Q423 196 408 155Q402 124 369 116Q336 105 369 96Q402 89 408 57Q411 36 423 36Z"/>
   </defs>
-  <rect x="32" y="32" width="448" height="448" rx="104" fill="url(#bg${id})"/>
-  <rect x="32" y="32" width="448" height="448" rx="104" fill="url(#sh${id})"/>
-  <g filter="url(#ds${id})">
-    <g stroke="#fff" stroke-width="24" stroke-linecap="round">
-      <line x1="214" y1="150" x2="184" y2="112"/>
-      <line x1="298" y1="150" x2="328" y2="112"/>
-    </g>
-    <rect x="112" y="152" width="288" height="236" rx="60" fill="#fff"/>
+  <g transform="rotate(-6 256 256)" fill="${ink}" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#cat${id}" stroke="#f5ffff" stroke-width="39"/>
+    <use href="#cat${id}" fill="url(#mint${id})" stroke="${ink}" stroke-width="21"/>
+    <path d="M41 313C56 389 157 398 256 398S456 389 471 313C465 397 366 425 256 425S47 397 41 313Z" fill="#079ea9" opacity=".48"/>
+    <path d="M108 126 155 155 100 181Z" fill="${ink}" stroke="${ink}" stroke-width="10"/>
+    <path d="M129 237Q129 217 148 226L219 266Q237 276 219 287L148 327Q129 336 129 316Z"/>
+    <path d="M376 241 308 276 376 311" fill="none" stroke="${ink}" stroke-width="34"/>
+    <path d="M216 330Q229 356 256 331Q283 356 296 330" fill="none" stroke="${ink}" stroke-width="15"/>
+    <path d="M85 309 104 300M403 312 422 303" stroke="#fff" stroke-width="13"/>
   </g>
-  ${roundedPlay(256, 244, 96, 14, INK)}
-  <rect x="160" y="326" width="192" height="16" rx="8" fill="${INK}" fill-opacity="0.18"/>
-  <rect x="160" y="326" width="128" height="16" rx="8" fill="${INK}"/>
+  <use href="#star${id}" fill="#ffeb77" stroke="${ink}" stroke-width="14"/>
 </svg>`;
 }
 
-function tiny(id = "T") {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>${gradient(id)}</defs>
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg${id})"/>
-  <g stroke="#fff" stroke-width="40" stroke-linecap="round">
-    <line x1="206" y1="136" x2="172" y2="92"/>
-    <line x1="306" y1="136" x2="340" y2="92"/>
-  </g>
-  <rect x="84" y="138" width="344" height="292" rx="76" fill="#fff"/>
-  ${roundedPlay(256, 284, 150, 20, INK)}
+function tiny() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <path d="M2 15 4 5Q4.4 2.7 6.4 4L12 7.6Q16 7 20 7.6L25.6 4Q27.6 2.7 28 5L30 15Q34 28 16 28T2 15Z" fill="#5ef2cf" stroke="${ink}" stroke-width="1.5"/>
+  <path d="M7 12.8Q7 11.5 8.3 12.3L14.5 16Q15.5 16.6 14.5 17.2L8.3 20.9Q7 21.7 7 20.4Z" fill="${ink}"/>
+  <path d="M24 13.8 19 16.6 24 19.4" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13.8 21.2Q14.5 23.3 16 21.6Q17.5 23.3 18.2 21.2" fill="none" stroke="${ink}" stroke-width="1.35" stroke-linecap="round"/>
 </svg>`;
 }
 

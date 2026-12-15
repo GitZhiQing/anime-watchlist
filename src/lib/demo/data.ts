@@ -2,10 +2,7 @@
 // 只有「用户是谁、看到第几话、评分与短评」是虚构的。人物设定：偏爱恋爱番的观众。
 // 所有真实数据均以匿名方式读取公开接口，不携带、不修改任何真实账号数据。
 
-// 虚构用户的头像（首字圆形头像；非番剧封面）
-const DEMO_AVATAR = `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f78fb3"/><stop offset="1" stop-color="#b03a5e"/></linearGradient></defs><rect width="96" height="96" rx="48" fill="url(#a)"/><text x="48" y="63" text-anchor="middle" font-family="Microsoft YaHei, sans-serif" font-size="42" font-weight="600" fill="#fff">恋</text></svg>`,
-)}`;
+import DEMO_AVATAR from "./momoi.svg";
 
 export const DEMO_USER = {
   id: 900001,
