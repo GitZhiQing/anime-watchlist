@@ -51,7 +51,7 @@ export function StatsPage() {
     <PageScroll className="max-w-[1100px]">
       <PageHeader title="统计" subtitle="根据你的 Bangumi 收藏实时计算" />
 
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-panel lg:grid-cols-4">
         <Kpi label="收藏" value={s.total} unit="部" />
         <Kpi label="看过的话数" value={s.episodesWatched} unit="话" sub={`约 ${s.hoursEstimate} 小时`} />
         <Kpi
@@ -100,7 +100,7 @@ export function StatsPage() {
               <div key={b.key} className="flex flex-1 flex-col items-center gap-1">
                 <span className="text-[11px] text-muted-foreground tabular-nums">{b.value || ""}</span>
                 <div
-                  className="w-full rounded-t-md bg-primary/80 transition-all"
+                  className="w-full rounded-t-xs bg-primary/80 transition-[height]"
                   style={{ height: `${(b.value / maxRate) * 112}px`, minHeight: b.value ? 3 : 0 }}
                 />
                 <span className="text-xs text-muted-foreground tabular-nums">{b.label}</span>
@@ -117,7 +117,7 @@ export function StatsPage() {
                 <span
                   key={t.key}
                   className={cn(
-                    "rounded-full px-2.5 py-1 text-xs",
+                    "rounded-sm px-2.5 py-1 text-[12px]",
                     i < 3 ? "bg-primary/15 font-medium text-primary" : "bg-muted text-foreground/80",
                   )}
                 >
@@ -164,10 +164,10 @@ function Kpi({
   sub?: string;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-4">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1.5 flex items-baseline gap-1">
-        <span className="text-[28px] leading-none font-bold tabular-nums">{value}</span>
+    <div className="min-w-0 bg-card p-5">
+      <div className="text-[12px] text-muted-foreground">{label}</div>
+      <div className="mt-2 flex items-baseline gap-1.5">
+        <span className="text-[28px] leading-none font-semibold tabular-nums">{value}</span>
         {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
       </div>
       {sub && <div className="mt-1.5 truncate text-xs text-muted-foreground">{sub}</div>}
@@ -177,7 +177,7 @@ function Kpi({
 
 function Panel({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card p-5">
+    <div className="min-w-0 rounded-xl border bg-card p-5 shadow-panel">
       <div className="mb-4 flex items-baseline gap-2">
         <h3 className="text-sm font-semibold">{title}</h3>
         {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
@@ -190,7 +190,7 @@ function Panel({ title, hint, children }: { title: string; hint?: string; childr
 function StackBar({ bars }: { bars: Bar[] }) {
   const total = bars.reduce((n, b) => n + b.value, 0) || 1;
   return (
-    <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+    <div className="flex h-3 overflow-hidden rounded-xs bg-muted">
       {bars.map((b) =>
         b.value ? (
           <div
@@ -222,8 +222,8 @@ function HBar({ bar, max }: { bar: Bar; max: number }) {
   return (
     <div className="flex items-center gap-3 text-sm">
       <span className="w-12 shrink-0 text-muted-foreground">{bar.label}</span>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary/80" style={{ width: `${(bar.value / Math.max(1, max)) * 100}%` }} />
+      <div className="h-2 flex-1 overflow-hidden rounded-xs bg-muted">
+        <div className="h-full bg-primary/80" style={{ width: `${(bar.value / Math.max(1, max)) * 100}%` }} />
       </div>
       <span className="w-8 text-right font-medium tabular-nums">{bar.value}</span>
     </div>

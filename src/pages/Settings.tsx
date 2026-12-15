@@ -185,7 +185,7 @@ function Step({ n, title, done, children }: { n: number; title: string; done?: b
         <span
           className={cn(
             "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-            done ? "bg-st-done text-white" : "bg-primary text-primary-foreground",
+            done ? "bg-st-done text-white dark:text-background" : "bg-primary text-primary-foreground",
           )}
         >
           {done ? <Check className="size-4" /> : n}
@@ -663,7 +663,7 @@ function DataSection() {
               />
               {progress && progress.total > 0 && (
                 <div className="space-y-1">
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div className="h-1 overflow-hidden bg-muted">
                     <div className="h-full bg-primary transition-[width]" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
                   </div>
                   <div className="text-xs text-muted-foreground tabular-nums">

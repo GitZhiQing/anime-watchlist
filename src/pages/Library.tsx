@@ -166,16 +166,16 @@ function MyLibrary() {
         }
       />
 
-      <div className="sticky top-0 z-10 -mx-8 mb-5 space-y-3 bg-background/85 px-8 pt-1 pb-3 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented ariaLabel="收藏状态" value={status} onChange={setStatus} items={statusItems} />
-          <div className="relative ml-auto w-56">
+      <div className="sticky top-0 z-10 -mx-8 mb-4 space-y-3 bg-background/95 px-8 pb-3 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-3 border-b">
+          <Segmented appearance="line" ariaLabel="收藏状态" value={status} onChange={setStatus} items={statusItems} />
+          <div className="relative my-1 ml-auto w-56">
             <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               value={kw}
               onChange={(e) => setKw(e.target.value)}
               placeholder="查找收藏"
-              className="h-8 w-full rounded-lg border bg-card pr-7 pl-8 text-[13px]"
+              className="h-8 w-full rounded-md border bg-card pr-7 pl-8 text-[13px] transition-colors hover:border-primary/45"
             />
             {kw && (
               <button

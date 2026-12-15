@@ -85,7 +85,7 @@ export function SchedulePage({ active }: { active: boolean }) {
         <ErrorState error={cal.error} onRetry={() => void cal.refetch()} />
       ) : view === "day" ? (
         <>
-          <div className="mb-6 grid grid-cols-7 gap-2">
+          <div className="mb-6 grid grid-cols-7 border-y">
             {[1, 2, 3, 4, 5, 6, 7].map((wd) => {
               const d = dateOfWeekday(wd);
               const selected = wd === day;
@@ -97,16 +97,16 @@ export function SchedulePage({ active }: { active: boolean }) {
                   onClick={() => setDay(wd)}
                   aria-pressed={selected}
                   className={cn(
-                    "relative flex flex-col items-center rounded-xl border py-2.5 transition-colors",
+                    "relative flex flex-col items-center py-3 transition-colors",
                     selected
-                      ? "border-transparent bg-foreground text-background"
-                      : "bg-card hover:border-foreground/20",
+                      ? "bg-accent/70 text-accent-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-primary"
+                      : "hover:bg-muted",
                   )}
                 >
                   <span className={cn("text-[13px] font-semibold", isToday && !selected && "text-primary")}>
                     {isToday ? "今天" : WEEKDAY_LABELS[wd]}
                   </span>
-                  <span className={cn("mt-0.5 text-[11px] tabular-nums", selected ? "opacity-70" : "text-muted-foreground")}>
+                  <span className={cn("mt-1 text-[12px] tabular-nums", !selected && "text-muted-foreground")}>
                     {d.getMonth() + 1}/{d.getDate()} · {days[wd]?.length ?? 0} 部
                   </span>
                   {isToday && !selected && (

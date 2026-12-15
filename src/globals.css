@@ -3,95 +3,99 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * 设计令牌
- * - 品牌色：Bangumi 粉（primary），用于主操作、进度、今日标记
- * - 状态色：想看 sky / 在看 primary / 看过 emerald / 搁置 amber / 抛弃 zinc，全应用一致
- * - 暗色为深蓝灰底（非纯黑），海报在其上更有层次
- */
+/* 电波猫：薄荷是交互色，柠檬黄只用于星饰和评分。看过用草绿，与在看区分。 */
 :root {
   color-scheme: light;
-  --radius: 0.75rem;
-  --background: oklch(0.985 0.003 340);
-  --foreground: oklch(0.21 0.012 330);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.012 330);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.012 330);
-  --primary: oklch(0.63 0.19 8);
-  --primary-foreground: oklch(0.99 0.005 8);
-  --secondary: oklch(0.955 0.006 340);
-  --secondary-foreground: oklch(0.28 0.012 330);
-  --muted: oklch(0.955 0.006 340);
-  --muted-foreground: oklch(0.52 0.014 330);
-  --accent: oklch(0.95 0.025 8);
-  --accent-foreground: oklch(0.45 0.16 8);
-  --destructive: oklch(0.58 0.22 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.915 0.008 340);
-  --input: oklch(0.9 0.008 340);
-  --ring: oklch(0.63 0.19 8 / 55%);
-  --sidebar: oklch(0.965 0.006 340);
-  --sidebar-foreground: oklch(0.3 0.012 330);
-  --sidebar-accent: oklch(0.925 0.012 340);
-  --sidebar-accent-foreground: oklch(0.2 0.012 330);
-  --sidebar-border: oklch(0.915 0.008 340);
+  --background: #f5f7fb;
+  --foreground: #171c30;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --popover: #fff;
+  --popover-foreground: var(--foreground);
+  --primary: #007566;
+  --primary-foreground: #fff;
+  --secondary: #e8ecf4;
+  --secondary-foreground: #323951;
+  --muted: #eaf0f5;
+  --muted-foreground: #606981;
+  --accent: #d0f7ee;
+  --accent-foreground: #006251;
+  --destructive: #bf3636;
+  --destructive-foreground: #fff;
+  --border: #202b4f18;
+  --input: #202b4f30;
+  --ring: #008678;
+  --sidebar: #fff;
+  --sidebar-foreground: #555e76;
+  --sidebar-accent: #d3faf0;
+  --sidebar-accent-foreground: #005a4d;
+  --sidebar-border: #222c5012;
 
-  --st-wish: oklch(0.62 0.14 240);
-  --st-doing: oklch(0.63 0.19 8);
-  --st-done: oklch(0.6 0.13 160);
-  --st-hold: oklch(0.7 0.15 70);
-  --st-drop: oklch(0.55 0.01 285);
-  --star: oklch(0.78 0.16 75);
-
-  --shadow-poster: 0 1px 2px oklch(0 0 0 / 6%), 0 6px 18px -6px oklch(0.3 0.05 330 / 22%);
+  --st-wish: #1c60a0;
+  --st-doing: var(--primary);
+  --st-done: #426c1d;
+  --st-hold: #a04709;
+  --st-drop: #555e71;
+  --star: #bf7710;
+  --track: #00af9b;
+  --spark: #ffbb30;
+  --poster-shadow: 0 2px 4px #19284a0d, 0 9px 18px -9px #19284a40;
+  --panel-shadow: 0 2px 4px #1d2f5b06, 0 8px 22px -10px #1d2f5b16;
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.175 0.012 275);
-  --foreground: oklch(0.95 0.006 275);
-  --card: oklch(0.215 0.014 275);
-  --card-foreground: oklch(0.95 0.006 275);
-  --popover: oklch(0.235 0.015 275);
-  --popover-foreground: oklch(0.95 0.006 275);
-  --primary: oklch(0.74 0.15 8);
-  --primary-foreground: oklch(0.2 0.04 8);
-  --secondary: oklch(0.26 0.015 275);
-  --secondary-foreground: oklch(0.92 0.006 275);
-  --muted: oklch(0.25 0.014 275);
-  --muted-foreground: oklch(0.7 0.014 275);
-  --accent: oklch(0.3 0.04 8);
-  --accent-foreground: oklch(0.86 0.09 8);
-  --destructive: oklch(0.68 0.19 22);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.74 0.15 8 / 60%);
-  --sidebar: oklch(0.155 0.012 275);
-  --sidebar-foreground: oklch(0.8 0.01 275);
-  --sidebar-accent: oklch(0.24 0.016 275);
-  --sidebar-accent-foreground: oklch(0.97 0.005 275);
-  --sidebar-border: oklch(1 0 0 / 6%);
+  --background: #10111c;
+  --foreground: #f5f6ff;
+  --card: #1c1e2e;
+  --popover: #252840;
+  --primary: #66f2d0;
+  --primary-foreground: #082823;
+  --secondary: #30334b;
+  --secondary-foreground: #e5e6ff;
+  --muted: #25273b;
+  --muted-foreground: #a7abc6;
+  --accent: #183d3f;
+  --accent-foreground: #83ffdd;
+  --destructive: #ff8880;
+  --border: #bec4ff1a;
+  --input: #c9d1ff33;
+  --ring: #62eacb;
+  --sidebar: #151724;
+  --sidebar-foreground: #adb1cd;
+  --sidebar-accent: #1c3d40;
+  --sidebar-accent-foreground: #87ffde;
+  --sidebar-border: #bec4ff0f;
 
-  --st-wish: oklch(0.72 0.12 240);
-  --st-doing: oklch(0.74 0.15 8);
-  --st-done: oklch(0.72 0.13 160);
-  --st-hold: oklch(0.8 0.14 75);
-  --st-drop: oklch(0.62 0.01 285);
-  --star: oklch(0.82 0.15 80);
-
-  --shadow-poster: 0 1px 2px oklch(0 0 0 / 30%), 0 10px 24px -8px oklch(0 0 0 / 60%);
+  --st-wish: #8cc7ff;
+  --st-done: #b5dd82;
+  --st-hold: #ffb684;
+  --st-drop: #a3acbc;
+  --star: #ffd461;
+  --track: #5deece;
+  --spark: #ffea7a;
+  --poster-shadow: 0 2px 4px #0002, 0 9px 18px -8px #0008;
+  --panel-shadow: inset 0 1px #ffffff08, 0 5px 12px -5px #05061745;
 }
 
 @theme inline {
-  --font-sans: "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI",
-    "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "MiSans", "HarmonyOS Sans SC",
+    "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* 根字号保持 14px，避免 rem 换算后中文小字只有 10.5px。 */
+  --text-xs: 12px;
+  --text-sm: 13px;
+
+  /* 小标记 / 控件与海报 / 面板 / 浮层；不要把圆角叠成多层胶囊。 */
+  --radius: 2px;
+  --radius-xs: 1px;
+  --radius-sm: 2px;
+  --radius-md: 5px;
+  --radius-lg: 7px;
+  --radius-xl: 9px;
+  --radius-2xl: 11px;
+  --color-track: var(--track);
+  --color-spark: var(--spark);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -125,7 +129,8 @@
   --color-st-drop: var(--st-drop);
   --color-star: var(--star);
 
-  --shadow-poster: var(--shadow-poster);
+  --shadow-poster: var(--poster-shadow);
+  --shadow-panel: var(--panel-shadow);
 
   --animate-collapsible-down: collapsible-down 0.2s ease-out;
   --animate-collapsible-up: collapsible-up 0.18s ease-in;
@@ -168,7 +173,8 @@
   }
   body {
     @apply bg-background font-sans text-foreground antialiased;
-    font-feature-settings: "tnum" 0;
+    /* 等宽数字仅由各处 tabular-nums 启用，避免全局 tnum 覆盖计数和进度。 */
+    font-kerning: normal;
     user-select: none;
   }
   /* 正文类内容允许选择复制 */
@@ -293,9 +299,111 @@
   }
 }
 
+@layer components {
+  /* 与猫耳图标的星饰呼应；形状不依赖系统字体。 */
+  .page-title {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    gap: 0.28em;
+  }
+  .page-title::after {
+    content: "";
+    width: 0.62em;
+    aspect-ratio: 1;
+    background: var(--spark);
+    clip-path: polygon(50% 0, 64% 35%, 100% 50%, 64% 65%, 50% 100%, 36% 65%, 0 50%, 36% 35%);
+    transform: translateY(-24%) rotate(12deg);
+  }
+  .section-title::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 0.85em;
+    margin: 0 13px 0 2px;
+    transform: skewX(-16deg);
+    background: var(--track);
+    box-shadow: 6px 0 color-mix(in srgb, var(--track) 38%, transparent);
+    vertical-align: -0.05em;
+  }
+
+  /* 片单扉页。容器宽、高共同约束扇面，展开侧栏或窗口变窄时仍留出标题区。 */
+  .watch-banner {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    min-height: clamp(134px, 19vh, 178px);
+    margin-bottom: 24px;
+    padding: 18px clamp(22px, 3vw, 44px);
+    border-radius: 12px;
+    background:
+      radial-gradient(ellipse at 83% 130%, #70ecce 0%, transparent 54%),
+      linear-gradient(112deg, #defbf3, #dcefff 52%, #c1caff);
+  }
+  .dark .watch-banner {
+    background:
+      radial-gradient(ellipse at 80% 125%, #257d83 0%, transparent 61%),
+      linear-gradient(110deg, #19323d, #242b50 50%, #47428b);
+  }
+  .watch-banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(currentColor 0.8px, transparent 1.1px) 0 0 / 7px 7px;
+    opacity: 0.14;
+    mask-image: linear-gradient(110deg, transparent 25%, #000 55%, transparent 75%, #000);
+  }
+  .watch-banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(126deg, transparent 42%, #ffffff0e 42% 46%, transparent 46% 47%, #ffffff17 47% 48%, transparent 48% 88%, #ffffff14 88%);
+    z-index: -1;
+  }
+  .watch-covers {
+    position: absolute;
+    inset: 0 2% 0 auto;
+    width: min(57%, 660px);
+    container-type: size;
+    isolation: isolate;
+  }
+  .watch-mascot {
+    position: absolute;
+    height: 96%;
+    bottom: -8%;
+    right: 20%;
+    transform: rotate(9deg);
+  }
+  .banner-cover {
+    position: absolute;
+    left: 50%;
+    top: calc(10% + var(--depth) * 10%);
+    width: min(86cqh, 27cqw);
+    aspect-ratio: 5 / 7;
+    border-radius: 8px;
+    padding: 3px;
+    background: #f7f9ff;
+    box-shadow: 0 4px 14px #090f3840, 0 0 0 1px #090f380d;
+    transform: translateX(calc(-50% + var(--slot) * 55%)) rotate(calc(var(--slot) * 10deg));
+    z-index: var(--order);
+    transition: translate 180ms ease-out;
+  }
+  .banner-cover:is(:hover, :focus-visible, [data-state="open"]) {
+    z-index: 6;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .banner-cover:is(:hover, :focus-visible) {
+      translate: 0 -6px;
+    }
+  }
+}
+
 @utility poster-grid {
   display: grid;
-  gap: 1.5rem 1.125rem;
+  gap: 1.75rem 1.25rem;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
 }
 

@@ -26,7 +26,7 @@ export function TitleBar() {
   const ThemeIcon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
 
   return (
-    <div data-tauri-drag-region className="flex h-12 shrink-0 items-center gap-2 pl-4 select-none">
+    <div data-tauri-drag-region className="flex h-[52px] shrink-0 items-center gap-2 pl-5 select-none">
       <div className="flex items-center gap-0.5">
         <NavBtn label="后退 (Alt+←)" disabled={!canBack} onClick={nav.back}>
           <ChevronLeft className="size-4.5" />
@@ -40,11 +40,11 @@ export function TitleBar() {
         <button
           type="button"
           onClick={openPalette}
-          className="flex h-8 w-full max-w-md items-center gap-2 rounded-lg border border-transparent bg-muted/70 px-3 text-[13px] text-muted-foreground transition-colors hover:border-border hover:bg-muted"
+          className="flex h-[32px] w-full max-w-md items-center gap-2.5 rounded-lg bg-card px-3.5 text-[13px] text-muted-foreground ring-1 ring-border/70 transition-colors hover:ring-primary/45 dark:bg-muted/70 dark:ring-transparent dark:hover:ring-primary/40"
         >
-          <Search className="size-3.5" />
-          <span className="flex-1 text-left">搜索条目、我的收藏…</span>
-          <kbd className="rounded border bg-background/60 px-1.5 font-sans text-[10px] font-medium">
+          <Search className="size-4.5" />
+          <span className="flex-1 truncate text-left">搜索番剧、我的收藏…</span>
+          <kbd className="rounded-sm bg-muted px-1.5 py-1 font-sans text-[11px] leading-none tracking-wide whitespace-nowrap dark:bg-foreground/8">
             Ctrl K
           </kbd>
         </button>
@@ -54,7 +54,7 @@ export function TitleBar() {
         <NavBtn label={`主题：${THEME_LABEL[theme]}（点击切换）`} onClick={() => setTheme(NEXT_THEME[theme])}>
           <ThemeIcon className="size-4" />
         </NavBtn>
-        <div className="ml-2 flex h-12 items-stretch">
+        <div className="ml-2 flex h-[52px] items-stretch">
           <WinBtn label="最小化" onClick={() => void appWindow.minimize()}>
             <Minus className="size-4" />
           </WinBtn>

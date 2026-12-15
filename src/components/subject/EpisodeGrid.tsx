@@ -13,7 +13,7 @@ const PAGE = 100;
 
 /**
  * 剧集格子：一格一话。
- * 已看 = 品牌色实心；已播未看 = 实底描边；未播 = 虚线淡色；今日播出 = 外圈高亮。
+ * 已看 = 品牌色浅底与同色字；已播未看 = 实底描边；未播 = 虚线淡色；今日播出 = 外圈高亮。
  * 点击弹出单话信息 + 「看过 / 看到这里 / 撤销」。长篇按 100 话分页，默认落在下一话所在页。
  */
 export function EpisodeGrid({
@@ -104,11 +104,11 @@ function EpisodeChip({
           type="button"
           title={`${label} ${epTitle(ep)}`}
           className={cn(
-            "relative h-8 min-w-9 rounded-md px-1.5 text-xs font-medium tabular-nums transition-all",
+            "relative h-8 min-w-9 rounded-sm px-1.5 text-[12px] font-medium tabular-nums transition-colors",
             done
-              ? "bg-primary text-primary-foreground hover:bg-primary/85"
+              ? "bg-accent text-accent-foreground ring-1 ring-primary/50 ring-inset hover:bg-primary hover:text-primary-foreground"
               : aired
-                ? "bg-secondary text-foreground ring-1 ring-border ring-inset hover:ring-primary/60"
+                ? "bg-card text-foreground ring-1 ring-border ring-inset hover:ring-primary/60"
                 : "border border-dashed border-muted-foreground/30 text-muted-foreground/60 hover:border-muted-foreground/60",
             ep.status === EpisodeStatus.Dropped && "line-through opacity-60",
             isToday && "ring-2 ring-primary ring-offset-1 ring-offset-background",

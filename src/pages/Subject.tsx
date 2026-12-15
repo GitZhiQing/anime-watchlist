@@ -119,7 +119,7 @@ function Loaded({ home, tab, setTab }: { home: SubjectHome; tab: Tab; setTab: (t
               >
                 {t.label}
                 {t.count != null && <span className="ml-1 text-xs text-muted-foreground tabular-nums">{t.count}</span>}
-                {current === t.key && <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-primary" />}
+                {current === t.key && <span className="absolute inset-x-3 -bottom-px h-[2px] bg-primary" />}
               </button>
             ))}
         </div>
@@ -168,7 +168,7 @@ function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | nul
               alt={title}
               blur={blurred}
               fallbackIcon={TypeIcon}
-              className="aspect-[5/7] w-[200px] rounded-xl shadow-2xl ring-1 ring-black/10 dark:ring-white/10"
+              className="aspect-[5/7] w-[200px] rounded-md shadow-poster ring-1 ring-border"
             />
           </button>
           {blurred && (
@@ -218,11 +218,9 @@ function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | nul
           </div>
 
           {s.metaTags.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-1.5">
+            <div className="mt-4 flex flex-wrap gap-x-3.5 gap-y-1 text-[12px] text-muted-foreground">
               {s.metaTags.slice(0, 10).map((t) => (
-                <span key={t} className="rounded-md bg-foreground/8 px-2 py-0.5 text-xs text-foreground/75">
-                  {t}
-                </span>
+                <span key={t}><span className="mr-0.5 opacity-60">#</span>{t}</span>
               ))}
             </div>
           )}
@@ -300,7 +298,7 @@ function HeroProgress({ s, eps }: { s: SubjectDetail; eps: Ep[] }) {
 function HeroSkeleton() {
   return (
     <div className="mx-auto flex max-w-[1180px] gap-8 px-8 pt-8">
-      <div className="aspect-[5/7] w-[200px] animate-pulse rounded-xl bg-muted" />
+      <div className="aspect-[5/7] w-[200px] animate-pulse rounded-md bg-muted" />
       <div className="flex-1 space-y-3 pt-2">
         <div className="h-4 w-40 animate-pulse rounded bg-muted" />
         <div className="h-8 w-2/3 animate-pulse rounded bg-muted" />
@@ -448,8 +446,8 @@ function TabLink({ onClick, children }: { onClick: () => void; children: React.R
 function EpisodeLegend() {
   return (
     <div className="mt-3 flex gap-4 text-[11px] text-muted-foreground">
-      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-primary" />看过</span>
-      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-secondary ring-1 ring-border" />已播出</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-accent ring-1 ring-primary/50" />看过</span>
+      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-card ring-1 ring-border" />已播出</span>
       <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-dashed border-muted-foreground/40" />未播出</span>
       <span>点格子标记 · 「看到这里」批量</span>
     </div>

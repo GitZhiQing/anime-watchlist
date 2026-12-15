@@ -147,28 +147,28 @@ export function StatusContextItems({
   );
 }
 
-/** 小号状态胶囊（海报角标/列表行） */
+/** 海报上统一用中性底保证可读性，语义色只落在图标上。列表里直接显示状态。 */
 export function StatusPill({
   type,
   subjectType,
   className,
-  solid,
+  overlay,
 }: {
   type: CollectionType;
   subjectType?: number;
   className?: string;
-  solid?: boolean;
+  overlay?: boolean;
 }) {
   const V = STATUS_VISUAL[type];
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] leading-none font-medium",
-        solid ? V.solid : V.soft,
+        "inline-flex items-center gap-1 text-[11px] leading-4 font-medium whitespace-nowrap",
+        overlay ? "rounded-sm bg-card/95 px-1.5 py-[3px] text-card-foreground shadow-sm" : V.text,
         className,
       )}
     >
-      <V.icon className="size-3" strokeWidth={2.5} />
+      <V.icon className={cn("size-3", V.text)} strokeWidth={2.25} />
       {statusLabel(type, subjectType)}
     </span>
   );

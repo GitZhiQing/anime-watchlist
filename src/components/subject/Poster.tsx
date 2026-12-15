@@ -15,7 +15,7 @@ import { CollectionType } from "@/types/bgm";
 /**
  * 海报卡片：封面为主、文字最少。
  * - 点击 → 详情页；右键 → 完整操作菜单；悬停 → 预取详情 + 「想看」一键收藏
- * - 已收藏：封面左下角状态胶囊
+ * - 已收藏：封面左下角状态标记
  */
 export function Poster({
   card,
@@ -42,30 +42,31 @@ export function Poster({
         <button
           type="button"
           onClick={() => nav.subject(card.id)}
-          className="block w-full text-left outline-none"
+          className="peer block w-full rounded-md text-left"
           title={title}
         >
-          <div className="relative transition-transform duration-200 group-hover:-translate-y-0.5">
+          <div className="relative">
             <Cover
               images={card.images}
               alt={title}
               width={400}
               blur={card.nsfw && prefs.blurNsfw}
               fallbackIcon={SUBJECT_ICONS[card.type]}
-              className="aspect-[5/7] w-full rounded-lg shadow-poster ring-1 ring-black/5 transition-shadow group-hover:ring-2 group-hover:ring-primary/50 dark:ring-white/5"
+              className="aspect-[5/7] w-full rounded-lg shadow-poster ring-1 ring-border transition-shadow group-hover:ring-primary/65"
+              imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:duration-300 motion-safe:group-hover:scale-[1.035] motion-reduce:scale-100"
             />
             {topLeft && <div className="absolute top-1.5 left-1.5 flex gap-1">{topLeft}</div>}
             {interest && (
               <StatusPill
                 type={interest.type}
                 subjectType={card.type}
-                solid
-                className="absolute bottom-1.5 left-1.5 shadow-sm"
+                overlay
+                className="absolute bottom-2 left-2"
               />
             )}
           </div>
-          <div className="mt-2 line-clamp-2 text-[13px] leading-snug font-medium">{title}</div>
-          <div className="mt-0.5 truncate text-xs text-muted-foreground">
+          <div className="mt-2.5 line-clamp-2 text-[14px] leading-[1.45] font-semibold transition-colors group-hover:text-primary">{title}</div>
+          <div className="mt-1 truncate text-[12px] leading-4 text-muted-foreground tabular-nums">
             {caption ?? <DefaultCaption card={card} />}
           </div>
         </button>
@@ -78,7 +79,7 @@ export function Poster({
               e.stopPropagation();
               setStatus(card, CollectionType.Wish, null);
             }}
-            className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 hover:bg-primary focus-visible:opacity-100"
+            className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-sm bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100 hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100"
           >
             <Heart className="size-3.5" />
           </button>

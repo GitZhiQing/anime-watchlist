@@ -62,7 +62,7 @@ function Header({ p }: { p: PersonDetail }) {
     <div className="mb-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="flex gap-6">
         <button type="button" onClick={() => openLightbox(p.images, name)} className="shrink-0" aria-label="查看大图">
-          <Cover images={p.images} width={400} alt={name} portrait fallbackIcon={UserRound} className="aspect-[3/4] w-[150px] rounded-xl shadow-xl" />
+          <Cover images={p.images} width={400} alt={name} portrait fallbackIcon={UserRound} className="aspect-[3/4] w-[150px] rounded-md shadow-poster ring-1 ring-border" />
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5 text-xs">

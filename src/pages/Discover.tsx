@@ -76,7 +76,7 @@ export function DiscoverPage({
             if (!e.target.value) setSearch(null);
           }}
           placeholder="搜索动画、书籍、游戏、音乐、三次元…（回车搜索）"
-          className="h-12 w-full rounded-xl border bg-card pr-12 pl-11 text-[15px] shadow-sm transition-colors placeholder:text-muted-foreground/70"
+          className="h-12 w-full rounded-md border border-input bg-card pr-12 pl-11 text-[14px] transition-colors placeholder:text-muted-foreground hover:border-primary/45"
         />
         {input && (
           <button
@@ -98,8 +98,9 @@ export function DiscoverPage({
         <SearchResults params={search} onChange={setSearch} />
       ) : (
         <>
-          <div className="mb-5 flex flex-wrap items-center gap-3">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b">
             <Segmented
+              appearance="line"
               ariaLabel="浏览"
               value={tab}
               onChange={setTab}
@@ -158,7 +159,7 @@ function RankBadge({ n, hot }: { n: number; hot?: boolean }) {
   return (
     <span
       className={
-        "flex h-5 min-w-5 items-center justify-center rounded-md px-1 text-[11px] font-bold tabular-nums shadow-sm " +
+        "flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-[11px] font-semibold tabular-nums shadow-sm " +
         (hot && n <= 3 ? "bg-primary text-primary-foreground" : "bg-black/65 text-white backdrop-blur-sm")
       }
     >

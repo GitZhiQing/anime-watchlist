@@ -1,5 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
+import { LucideProvider } from "lucide-react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ThemedToaster } from "@/components/layout/ThemedToaster";
@@ -33,9 +34,11 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary fallback={(error) => <RootErrorFallback error={error} />}>
       <QueryClientProvider client={queryClient}>
-        <TooltipProvider delayDuration={400}>
-          <App />
-        </TooltipProvider>
+        <LucideProvider strokeWidth={1.75}>
+          <TooltipProvider delayDuration={400}>
+            <App />
+          </TooltipProvider>
+        </LucideProvider>
         <ThemedToaster />
       </QueryClientProvider>
     </ErrorBoundary>

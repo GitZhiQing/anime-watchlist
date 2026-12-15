@@ -56,8 +56,8 @@ export function Sidebar() {
         <div
           data-tauri-drag-region
           className={cn(
-            "relative flex h-12 shrink-0 items-center",
-            collapsed ? "justify-center" : "pl-[18px]",
+            "relative flex h-[52px] shrink-0 items-center",
+            collapsed ? "justify-center" : "pl-[16px]",
           )}
         >
           {collapsed ? (
@@ -66,7 +66,7 @@ export function Sidebar() {
                 type="button"
                 onClick={toggle}
                 aria-label="展开侧边栏"
-                className="group/logo relative size-[28px] shrink-0 rounded-lg"
+                className="group/logo relative size-[32px] shrink-0 rounded-lg"
               >
                 <LogoTile className="group-hover/logo:invisible" />
                 <span className="invisible absolute inset-0 flex items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-accent-foreground group-hover/logo:visible">
@@ -79,7 +79,7 @@ export function Sidebar() {
               <LogoTile />
               <span
                 data-tauri-drag-region
-                className="ml-2.5 text-[14px] font-semibold tracking-wide whitespace-nowrap"
+                className="ml-2.5 text-[16px] font-bold tracking-wide whitespace-nowrap"
               >
                 追番计划
               </span>
@@ -97,7 +97,7 @@ export function Sidebar() {
         </div>
 
         <nav
-          className={cn("flex min-h-0 flex-1 flex-col gap-0.5 pt-3", collapsed ? "items-center" : "px-[10px]")}
+          className={cn("flex min-h-0 flex-1 flex-col gap-1 pt-4", collapsed ? "items-center" : "px-[10px]")}
           aria-label="主导航"
         >
           {NAV_ITEMS.map(({ page, label, icon }, i) => (
@@ -169,7 +169,7 @@ export function Sidebar() {
                 onClick={() => nav.root("settings")}
                 aria-label="登录 Bangumi"
                 className={cn(
-                  "flex h-[36px] items-center gap-2.5 rounded-lg bg-primary text-[13px] font-medium whitespace-nowrap text-primary-foreground transition-colors hover:bg-primary/90",
+                  "flex h-[36px] items-center gap-2.5 rounded-md text-[13px] font-medium whitespace-nowrap text-primary hover:bg-sidebar-accent",
                   collapsed ? "w-[44px] justify-center" : "w-full pl-[13px]",
                 )}
               >
@@ -186,8 +186,8 @@ export function Sidebar() {
 
 function LogoTile({ className }: { className?: string }) {
   return (
-    <span data-tauri-drag-region className={cn("flex size-[28px] shrink-0", className)}>
-      {/* 28px 用小尺寸专用版 logo-small.png（去进度条、电视放大、天线加粗），比缩小完整版清晰 */}
+    <span data-tauri-drag-region className={cn("flex size-[32px] shrink-0", className)}>
+      {/* 小图标保留猫耳和播放眼，不带星饰。 */}
       <img
         src="/logo-small.png"
         alt=""
@@ -275,29 +275,24 @@ function NavItem({
         aria-current={active ? "page" : undefined}
         title={collapsed ? undefined : `${label}（${kbd.replace(" ", "+")}）`}
         className={cn(
-          "flex h-[36px] items-center gap-3 rounded-lg text-[13.5px] whitespace-nowrap transition-colors",
+          "flex h-[42px] items-center gap-3.5 rounded-lg text-[14px] whitespace-nowrap",
           collapsed ? "w-[44px] justify-center" : "pl-[13px]",
           active
             ? cn("bg-sidebar-accent font-semibold text-sidebar-accent-foreground", dimmed && "bg-sidebar-accent/55")
-            : "font-medium text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
+            : "font-medium text-sidebar-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground",
         )}
       >
         <span className="relative shrink-0">
-          <Icon className={cn("size-[18px]", active && "text-primary")} strokeWidth={active ? 2.1 : 1.8} />
+          <Icon className={cn("size-[18px]", active && "fill-primary/10 text-primary")} strokeWidth={active ? 2 : 1.75} />
           {collapsed && badge > 0 && (
-            <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary ring-2 ring-sidebar" />
+            <span className="absolute -top-0.5 -right-1 size-[6px] rounded-full bg-primary ring-2 ring-sidebar" />
           )}
         </span>
         {!collapsed && (
           <>
             <span className="flex-1 text-left">{label}</span>
             {badge > 0 && (
-              <span
-                className={cn(
-                  "mr-2 min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-semibold tabular-nums",
-                  active ? "bg-primary text-primary-foreground" : "bg-primary/15 text-primary",
-                )}
-              >
+              <span className="mr-[14px] text-[12px] font-semibold text-primary tabular-nums">
                 {badge > 99 ? "99+" : badge}
               </span>
             )}

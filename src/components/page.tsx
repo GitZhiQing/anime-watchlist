@@ -29,8 +29,8 @@ export function PageHeader({
   return (
     <header className={cn("mb-6 flex items-end justify-between gap-4", className)}>
       <div className="min-w-0">
-        <h1 className="text-[26px] leading-tight font-bold tracking-tight">{title}</h1>
-        {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
+        <h1 className="page-title text-[27px] leading-tight font-bold">{title}</h1>
+        {subtitle && <div className="mt-1.5 text-[13px] text-muted-foreground tabular-nums">{subtitle}</div>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
@@ -54,11 +54,11 @@ export function Section({
 }) {
   return (
     <section className={cn("mb-10", className)}>
-      <div className="mb-3.5 flex items-baseline justify-between gap-3">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-base font-semibold">{title}</h2>
-          {count != null && <span className="text-sm text-muted-foreground tabular-nums">{count}</span>}
-          {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <div className="flex items-baseline gap-2.5">
+          <h2 className="section-title text-[17px] font-bold">{title}</h2>
+          {count != null && <span className="text-[14px] font-semibold text-muted-foreground tabular-nums">{count}</span>}
+          {hint && <span className="ml-1 text-[12px] text-muted-foreground">{hint}</span>}
         </div>
         {action}
       </div>
@@ -82,11 +82,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-16 text-center", className)}>
-      {Icon && (
-        <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-muted">
-          <Icon className="size-7 text-muted-foreground" strokeWidth={1.5} />
-        </div>
-      )}
+      {Icon && <Icon className="mb-4 size-9 text-muted-foreground" strokeWidth={1.5} />}
       <div className="text-[15px] font-medium">{title}</div>
       {description && (
         <div className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</div>
@@ -149,6 +145,7 @@ export function Segmented<T extends string | number>({
   value,
   onChange,
   size = "default",
+  appearance = "segment",
   className,
   ariaLabel,
 }: {
@@ -156,14 +153,20 @@ export function Segmented<T extends string | number>({
   value: T;
   onChange: (v: T) => void;
   size?: "sm" | "default";
+  appearance?: "segment" | "line";
   className?: string;
   ariaLabel?: string;
 }) {
+  const line = appearance === "line";
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn("inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5", className)}
+      className={cn(
+        "inline-flex items-center",
+        line ? "gap-5" : "gap-0.5 rounded-lg border bg-muted/60 p-0.5",
+        className,
+      )}
       onKeyDown={(e) => {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         const i = items.findIndex((x) => x.value === value);
@@ -184,11 +187,14 @@ export function Segmented<T extends string | number>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(it.value)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors",
-              size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]",
-              active
-                ? "bg-background text-foreground shadow-sm dark:bg-secondary"
-                : "text-muted-foreground hover:text-foreground",
+              "inline-flex items-center gap-1.5 font-medium whitespace-nowrap transition-colors",
+              line
+                ? "-mb-px h-11 border-b-2 border-transparent text-[13.5px]"
+                : cn("rounded-sm", size === "sm" ? "h-7 px-2.5 text-[12px]" : "h-8 px-3 text-[13px]"),
+              !active && "text-muted-foreground hover:text-foreground",
+              active && (line
+                ? "border-primary font-semibold text-foreground"
+                : "bg-card text-foreground shadow-xs ring-1 ring-border dark:bg-secondary"),
             )}
           >
             {Icon && <Icon className="size-3.5" />}
@@ -205,7 +211,7 @@ export function Segmented<T extends string | number>({
   );
 }
 
-/** 可切换的筛选胶囊 */
+/** 次级筛选：仅选中项有浅色底，不为每一项加边框。 */
 export function Chip({
   active,
   onClick,
@@ -225,10 +231,10 @@ export function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex h-7 items-center gap-1 rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors",
+        "inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[12px] whitespace-nowrap transition-colors",
         active
-          ? "border-foreground/80 bg-foreground text-background"
-          : "border-border text-muted-foreground hover:border-foreground/30 hover:text-foreground",
+          ? "bg-accent font-medium text-accent-foreground"
+          : "text-muted-foreground hover:bg-muted hover:text-foreground",
         className,
       )}
     >
