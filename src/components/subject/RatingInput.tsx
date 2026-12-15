@@ -1,12 +1,30 @@
-import { useState } from "react";
-import { Star, X } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { Sparkle, Star, X } from "lucide-react";
 import { RATING_LABELS } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
-/**
- * 我的评分：5 颗星 10 档（每半颗 1 分），悬停预览 + Bangumi 评语。
- * 再点当前分数或点 × 清除评分（rate=0）。
- */
+const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+/** 只响应主动打分；加载、撤销和同步回滚都不播放。 */
+function celebrate(button: HTMLButtonElement) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  button.querySelector(".lucide-star")?.animate(
+    [{ scale: "0.88" }, { scale: "1.28" }, { scale: "1" }],
+    { duration: 230, easing: "ease-out" },
+  );
+  button.querySelectorAll(".lucide-sparkle").forEach((spark, i) => {
+    spark.animate(
+      [
+        { opacity: 0, transform: "translateY(5px) scale(0.4)" },
+        { opacity: 1, transform: "translateY(0) scale(1)" },
+        { opacity: 0, transform: "translateY(-5px) scale(0.6)" },
+      ],
+      { duration: 380, delay: i * 65, easing: "ease-out" },
+    );
+  });
+}
+
+/** 十星十分。鼠标或方向键只预览；点击、回车、空格才写入。 */
 export function RatingInput({
   value,
   onChange,
@@ -18,66 +36,103 @@ export function RatingInput({
   disabled?: boolean;
   size?: "sm" | "default";
 }) {
+  const group = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState(0);
-  const shown = hover || value;
-  const px = size === "sm" ? "size-4" : "size-5";
+  const [cursor, setCursor] = useState(0);
+  const shown = disabled ? value : hover || cursor || value;
+
+  function move(e: KeyboardEvent<HTMLButtonElement>, score: number) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    let next: number;
+    switch (e.key) {
+      case "ArrowLeft": case "ArrowDown": next = Math.max(1, score - 1); break;
+      case "ArrowRight": case "ArrowUp": next = Math.min(10, score + 1); break;
+      case "Home": next = 1; break;
+      case "End": next = 10; break;
+      default: return;
+    }
+    e.preventDefault();
+    setHover(0);
+    group.current?.querySelectorAll("button")[next - 1]?.focus();
+    setCursor(next);
+  }
+
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn("flex max-w-full flex-wrap items-center gap-x-2 gap-y-1", disabled && "opacity-50")}>
       <div
-        className={cn("flex items-center", disabled && "pointer-events-none opacity-50")}
-        onMouseLeave={() => setHover(0)}
+        ref={group}
         role="radiogroup"
-        aria-label="我的评分"
+        aria-label="我的评分，满分 10 分，方向键预览，回车或空格确认"
+        onPointerLeave={() => setHover(0)}
+        className="flex"
       >
-        {[1, 2, 3, 4, 5].map((i) => {
-          const full = shown >= i * 2;
-          const half = !full && shown === i * 2 - 1;
-          return (
-            <span key={i} className={cn("relative", px)}>
-              <Star className={cn(px, "text-muted-foreground/30")} />
-              <span
-                className="absolute inset-0 overflow-hidden"
-                style={{ width: full ? "100%" : half ? "50%" : "0%" }}
-              >
-                <Star className={cn(px, "fill-star text-star")} />
+        {SCORES.map((score) => (
+          <button
+            key={score}
+            type="button"
+            role="radio"
+            aria-checked={value === score}
+            aria-label={`${score} 分 ${RATING_LABELS[score]}`}
+            tabIndex={(cursor || value || 1) === score ? 0 : -1}
+            disabled={disabled}
+            onPointerEnter={(e) => {
+              if (!disabled && e.pointerType !== "touch") setHover(score);
+            }}
+            onKeyDown={(e) => move(e, score)}
+            onBlur={() => setCursor(0)}
+            onClick={(e) => {
+              setHover(0);
+              setCursor(0);
+              if (score === value) return;
+              onChange(score);
+              celebrate(e.currentTarget);
+            }}
+            className="relative grid h-[34px] w-[26px] place-items-center rounded-md"
+          >
+            <Star
+              aria-hidden
+              className={cn(
+                "pointer-events-none fill-transparent transition-[color,fill,scale] duration-100",
+                size === "sm" ? "size-[17px]" : "size-[20px]",
+                score <= shown ? "fill-current text-star" : "text-muted-foreground/65",
+                (hover || cursor) === score && "motion-safe:scale-110",
+              )}
+            />
+            {value === score && (
+              <span aria-hidden className="absolute bottom-0.5 h-[2px] w-2.5 bg-primary" />
+            )}
+            {score >= 9 && (
+              <span aria-hidden className="pointer-events-none absolute inset-0 text-spark">
+                <Sparkle className="absolute -top-1 -right-0.5 size-[10px] fill-current opacity-0" />
+                <Sparkle className="absolute top-0 left-0 size-[7px] fill-current opacity-0" />
               </span>
-              {[i * 2 - 1, i * 2].map((v, k) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="radio"
-                  aria-checked={value === v}
-                  aria-label={`${v} 分 ${RATING_LABELS[v]}`}
-                  onMouseEnter={() => setHover(v)}
-                  onClick={() => onChange(value === v ? 0 : v)}
-                  className={cn("absolute inset-y-0 w-1/2", k === 0 ? "left-0" : "right-0")}
-                />
-              ))}
-            </span>
-          );
-        })}
+            )}
+          </button>
+        ))}
       </div>
-      <span className="min-w-16 text-sm tabular-nums">
-        {shown > 0 ? (
-          <>
-            <span className="font-semibold">{shown}</span>
-            <span className="ml-1.5 text-muted-foreground">{RATING_LABELS[shown]}</span>
-          </>
-        ) : (
-          <span className="text-muted-foreground">未评分</span>
-        )}
-      </span>
-      {value > 0 && !hover && !disabled && (
+      <div className="flex items-center gap-1">
+        <span className="inline-flex w-[90px] items-baseline gap-1.5 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+          {shown ? (
+            <>
+              <span className="font-medium text-foreground"><b className="text-[17px] font-semibold">{shown}</b> 分</span>
+              {RATING_LABELS[shown]}
+            </>
+          ) : disabled ? "未评分" : "点星评分"}
+        </span>
         <button
           type="button"
-          onClick={() => onChange(0)}
-          className="rounded p-0.5 text-muted-foreground/60 hover:bg-muted hover:text-foreground"
           title="清除评分"
           aria-label="清除评分"
+          disabled={!value || disabled}
+          onClick={() => {
+            group.current?.querySelector("button")?.focus({ preventScroll: true });
+            onChange(0);
+          }}
+          className="grid size-[26px] place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
         >
-          <X className="size-3.5" />
+          <X aria-hidden className="size-4" />
         </button>
-      )}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { toast } from "sonner";
 import {
   ChevronDown,
   ChevronRight,
@@ -16,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { EmptyState, ErrorState, LoadMore, Spinner } from "@/components/page";
 import { openLightbox } from "@/components/Lightbox";
 import { Cover } from "@/components/subject/Cover";
@@ -54,7 +57,7 @@ import {
 import { computeProgress, isAired, mainEpisodes } from "@/lib/progress";
 import { usePrefs } from "@/lib/prefs";
 import { useComments, useEpisodes, useSaveInterest, useSubjectHome } from "@/lib/queries";
-import { useSyncing } from "@/lib/writes";
+import { knownInterest, useSyncing } from "@/lib/writes";
 import { cn, compactNumber, dayKey, relativeDay, timeAgo } from "@/lib/utils";
 import { EpisodeStatus, SubjectType } from "@/types/bgm";
 
@@ -199,7 +202,24 @@ function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | nul
             ))}
             {s.nsfw && <span className="rounded bg-destructive/15 px-1.5 py-0.5 font-medium text-destructive">R18</span>}
           </div>
-          <h1 className="selectable mt-2 text-[28px] leading-tight font-bold tracking-tight">{title}</h1>
+          <div className="mt-2 flex items-start gap-1.5">
+            <h1 className="selectable min-w-0 text-[27px] leading-tight font-semibold [overflow-wrap:anywhere]">{title}</h1>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="在 Bangumi 打开"
+                  onClick={() => void openUrl(bgmSubjectUrl(s.id)).catch(() => toast.error("打开浏览器失败"))}
+                  className="mt-px size-[32px] text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:text-primary"
+                >
+                  <ExternalLink className="size-[17px]" aria-hidden />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>在 Bangumi 打开</TooltipContent>
+            </Tooltip>
+          </div>
           {sub && <div className="selectable mt-1 text-sm text-muted-foreground">{sub}</div>}
 
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -235,13 +255,9 @@ function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | nul
             </div>
           )}
 
-          <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
+          <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-6">
             <StatusDropdown card={s} interest={interest} size="lg" className="min-w-32" />
             <MyRating s={s} interest={interest} />
-            <Button variant="ghost" onClick={() => void openUrl(bgmSubjectUrl(s.id))}>
-              <ExternalLink className="size-4" />
-              Bangumi
-            </Button>
           </div>
           {interest && isEpisodic(s.type) && eps.length > 0 && <HeroProgress s={s} eps={eps} />}
         </div>
@@ -270,13 +286,33 @@ function RatingSpark({ counts }: { counts: number[] }) {
 }
 
 function MyRating({ s, interest }: { s: SubjectDetail; interest: Interest | null }) {
+  const qc = useQueryClient();
+  const { user } = useAuthUser();
   const { save } = useSaveInterest();
-  if (!interest) return null;
-  return (
-    <div className="flex items-center rounded-lg bg-foreground/5 px-3 py-1.5">
-      <RatingInput value={interest.rate} onChange={(v) => void save(s, { rate: v })} />
-    </div>
-  );
+  if (!interest || !user) return null;
+
+  const currentRate = () => knownInterest(qc, user.username, s.id)?.rate;
+  const change = (rate: number) => {
+    const previous = currentRate();
+    if (previous == null || previous === rate) return;
+    const id = `rating-${user.username}-${s.id}`;
+    void save(s, { rate }).then((ok) => {
+      if (!ok && currentRate() === previous) toast.dismiss(id);
+    });
+    toast.success(rate ? `已评 ${rate} 分 · ${RATING_LABELS[rate]}` : "已清除评分", {
+      id,
+      description: titleOf(s),
+      action: {
+        label: "撤销",
+        onClick: () => {
+          // 只撤销这次评分，不能覆盖之后的修改或在退出登录后重建收藏。
+          if (currentRate() === rate) void save(s, { rate: previous });
+        },
+      },
+    });
+  };
+
+  return <RatingInput value={interest.rate} onChange={change} />;
 }
 
 function HeroProgress({ s, eps }: { s: SubjectDetail; eps: Ep[] }) {
