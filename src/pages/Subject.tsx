@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
+  ChevronDown,
   ChevronRight,
   ExternalLink,
   Eye,
   FileQuestion,
   Lock,
   MessageSquare,
+  Search,
+  SearchX,
   Star,
+  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -44,6 +48,7 @@ import {
   type CharacterItem,
   type Ep,
   type Interest,
+  type StaffItem,
   type SubjectDetail,
 } from "@/lib/model";
 import { computeProgress, isAired, mainEpisodes } from "@/lib/progress";
@@ -73,13 +78,18 @@ export function SubjectPage({ id, entryUid }: { id: number; entryUid: number }) 
           )}
         </div>
       ) : (
-        <Loaded home={q.data} tab={tab} setTab={setTab} />
+        <Loaded home={q.data} entryUid={entryUid} tab={tab} setTab={setTab} />
       )}
     </div>
   );
 }
 
-function Loaded({ home, tab, setTab }: { home: SubjectHome; tab: Tab; setTab: (t: Tab) => void }) {
+function Loaded({ home, entryUid, tab, setTab }: {
+  home: SubjectHome;
+  entryUid: number;
+  tab: Tab;
+  setTab: (t: Tab) => void;
+}) {
   const s = home.subject;
   const [prefs] = usePrefs();
   const libInterest = useMyInterest(s.id);
@@ -128,7 +138,7 @@ function Loaded({ home, tab, setTab }: { home: SubjectHome; tab: Tab; setTab: (t
         {current === "overview" && <Overview home={home} interest={interest} eps={eps} goTab={setTab} />}
         {current === "episodes" && <EpisodesTab s={s} eps={eps} loading={fullEps.isFetching} />}
         {current === "characters" && <CharactersGrid items={home.characters} />}
-        {current === "staff" && <StaffTab home={home} />}
+        {current === "staff" && <StaffTab staff={home.staff} entryUid={entryUid} />}
         {current === "relations" && <RelationsTab home={home} />}
         {current === "comments" && <CommentsTab home={home} />}
       </div>
@@ -665,36 +675,164 @@ function CharactersGrid({ items, compact }: { items: CharacterItem[]; compact?: 
 
 // ===== 制作 =====
 
-function StaffTab({ home }: { home: SubjectHome }) {
-  const groups = useMemo(() => {
-    const m = new Map<string, { id: number; name: string }[]>();
-    for (const p of home.staff) {
-      for (const pos of p.positions.length ? p.positions : ["其他"]) {
-        const arr = m.get(pos) ?? [];
-        arr.push({ id: p.id, name: p.nameCn || p.name });
-        m.set(pos, arr);
-      }
+// 只把独立署名的职务提到前面，合作署名不拆开，其他职务保持源顺序。
+const FEATURED_ROLES = ["导演", "原作", "系列构成", "动画制作", "人物设定", "音乐", "美术监督", "作者", "插图", "开发", "作曲"];
+
+function groupStaff(staff: StaffItem[]) {
+  const byRole = new Map<string, Map<number, StaffItem>>();
+  for (const person of staff) {
+    for (const role of person.positions.length ? person.positions : ["其他"]) {
+      const people = byRole.get(role) ?? new Map<number, StaffItem>();
+      people.set(person.id, person);
+      byRole.set(role, people);
     }
-    return [...m.entries()];
-  }, [home.staff]);
+  }
+  const groups = Array.from(byRole, ([role, people]) => ({ role, people: [...people.values()] }));
+  const featured: { role: string; person: StaffItem }[] = [];
+  for (const role of FEATURED_ROLES) {
+    const group = groups.find((g) => g.role === role);
+    if (!group || group.people.length !== 1) continue;
+    const person = group.people[0];
+    if (featured.some((item) => item.person.id === person.id)) continue;
+    featured.push({ role, person });
+    if (featured.length === 4) break;
+  }
+  return { groups, featured: featured.length > 1 ? featured : [] };
+}
+
+const STAFF_PREVIEW = 8;
+const staffText = (text: string) => text.normalize("NFKC").toLowerCase();
+
+function StaffTab({ staff, entryUid }: { staff: StaffItem[]; entryUid: number }) {
+  const { groups, featured } = useMemo(() => groupStaff(staff), [staff]);
+  const [query, setQuery] = useEntryState(entryUid, "staff-query", "");
+  const term = staffText(query.trim());
+  const matches = (text: string) => staffText(text).includes(term);
+  // 搜索时从完整名单中查找，不受主创展示和折叠状态影响。
+  const rows = term
+    ? groups.map(({ role, people }) => ({
+        role,
+        people: matches(role) ? people : people.filter((p) => matches(p.name) || matches(p.nameCn)),
+      })).filter((g) => g.people.length > 0)
+    : groups.filter((g) => !featured.some((item) => item.role === g.role));
+
   return (
-    <dl className="grid gap-x-10 gap-y-2.5 text-[13.5px] md:grid-cols-2">
-      {groups.map(([pos, people]) => (
-        <div key={pos} className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
-          <dt className="text-muted-foreground">{pos}</dt>
-          <dd>
-            {people.map((p, i) => (
-              <span key={`${p.id}-${i}`}>
-                {i > 0 && "、"}
-                <button type="button" onClick={() => nav.person(p.id)} className="hover:text-primary hover:underline">
-                  {p.name}
-                </button>
-              </span>
-            ))}
-          </dd>
+    <section className="@container space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-baseline gap-3">
+          <h2 className="section-title text-[17px] font-bold">制作团队</h2>
+          <span className="text-xs text-muted-foreground tabular-nums" role="status">
+            {term ? `匹配 ${rows.length} 项职务` : `${groups.length} 项职务`}
+          </span>
         </div>
-      ))}
-    </dl>
+        <div className="relative w-[216px] max-w-[45%]">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label="搜索制作人员或职务"
+            placeholder="搜索姓名或职务"
+            className="h-[32px] w-full rounded-md border bg-card pr-3 pl-9 text-[13px] placeholder:text-muted-foreground hover:border-primary/40"
+          />
+        </div>
+      </div>
+
+      {!term && featured.length > 0 && (
+        <div className={cn("grid gap-3", featured.length === 3 ? "grid-cols-3" : "grid-cols-2", featured.length === 4 && "@[800px]:grid-cols-4")}>
+          {featured.map(({ role, person }) => (
+            <StaffLead key={role} role={role} person={person} />
+          ))}
+        </div>
+      )}
+
+      {rows.length > 0 ? (
+        <dl className="divide-y divide-border/70 rounded-lg bg-card px-5 shadow-panel ring-1 ring-border/60">
+          {rows.map((group) => (
+            <StaffRow key={group.role} {...group} entryUid={entryUid} term={term} />
+          ))}
+        </dl>
+      ) : term && (
+        <EmptyState
+          icon={SearchX}
+          title="没有匹配的姓名或职务"
+          action={<Button variant="outline" size="sm" onClick={() => setQuery("")}>清空搜索</Button>}
+        />
+      )}
+    </section>
+  );
+}
+
+function StaffRow({ role, people, entryUid, term }: {
+  role: string;
+  people: StaffItem[];
+  entryUid: number;
+  term: string;
+}) {
+  const [open, setOpen] = useEntryState(entryUid, `staff-expanded:${role}`, false);
+  const collapsible = !term && people.length > STAFF_PREVIEW;
+  const visible = collapsible && !open ? people.slice(0, STAFF_PREVIEW) : people;
+  return (
+    <div className="grid grid-cols-[clamp(112px,15cqw,158px)_minmax(0,1fr)] gap-4 py-3 leading-[21px]">
+      <dt className="flex items-baseline gap-2 text-[13px] font-semibold">
+        <span className="[overflow-wrap:anywhere]">{role}</span>
+        {people.length > 1 && <span className="text-[12px] font-normal text-muted-foreground tabular-nums">{people.length}</span>}
+      </dt>
+      <dd className="flex items-start gap-4 text-[13.5px]">
+        <div className="flex min-w-0 flex-1 flex-wrap gap-x-6 gap-y-2">
+          {visible.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              title={p.nameCn && p.name !== p.nameCn ? p.name : undefined}
+              onClick={() => nav.person(p.id)}
+              className="-mx-1.5 max-w-full rounded-sm px-1.5 text-left [overflow-wrap:anywhere] text-foreground/85 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:text-primary"
+            >
+              {p.nameCn || p.name}
+              {term && p.nameCn && p.name !== p.nameCn && staffText(p.name).includes(term) && (
+                <span className="ml-1.5 text-xs text-muted-foreground">{p.name}</span>
+              )}
+            </button>
+          ))}
+        </div>
+        {collapsible && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? `收起${role}名单` : `展开${role}全部 ${people.length} 个署名`}
+            onClick={() => setOpen(!open)}
+            className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-primary hover:underline"
+          >
+            {open ? "收起" : "展开全部"}
+            <ChevronDown className={cn("size-4", open && "rotate-180")} />
+          </button>
+        )}
+      </dd>
+    </div>
+  );
+}
+
+function StaffLead({ role, person }: { role: string; person: StaffItem }) {
+  const name = person.nameCn || person.name;
+  return (
+    <button
+      type="button"
+      title={person.nameCn && person.nameCn !== person.name ? `${name} · ${person.name}` : name}
+      onClick={() => nav.person(person.id)}
+      className="group flex min-w-0 items-center gap-3 rounded-lg bg-card p-3 text-left shadow-panel ring-1 ring-border/60 transition-shadow hover:ring-primary/45"
+    >
+      {person.images ? (
+        <Cover images={person.images} portrait width={200} alt="" fallbackIcon={UserRound} className="size-[46px] shrink-0 rounded-md" />
+      ) : (
+        <span aria-hidden className="grid size-[46px] shrink-0 place-items-center rounded-md bg-accent text-[19px] font-semibold text-accent-foreground">
+          {Array.from(name)[0]}
+        </span>
+      )}
+      <span className="min-w-0">
+        <span className="block text-[12px] text-muted-foreground">{role}</span>
+        <span className="mt-0.5 block truncate text-[15px] font-semibold transition-colors group-hover:text-primary">{name}</span>
+      </span>
+    </button>
   );
 }
 
