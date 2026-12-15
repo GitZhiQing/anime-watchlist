@@ -48,34 +48,23 @@ export function ProgressBar({
 }) {
   const t = Math.max(total, watched, 1);
   return (
-    <div className={cn("relative h-1.5 overflow-hidden rounded-full bg-muted", className)}>
+    <div aria-hidden className={cn("relative h-[4px] overflow-hidden rounded-xs bg-foreground/10", className)}>
       <div
-        className="absolute inset-y-0 left-0 rounded-full bg-primary/25"
+        className="absolute inset-y-0 left-0 bg-track/30"
         style={{ width: `${Math.min(100, (Math.max(aired, watched) / t) * 100)}%` }}
       />
       <div
-        className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-500"
+        className="absolute inset-y-0 left-0 bg-track transition-[width] duration-300"
         style={{ width: `${Math.min(100, (watched / t) * 100)}%` }}
       />
     </div>
   );
 }
 
-function Badge({ tone, children }: { tone: "primary" | "amber" | "muted" | "green"; children: React.ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium",
-        tone === "primary" && "bg-primary/15 text-primary",
-        tone === "amber" && "bg-st-hold/15 text-st-hold",
-        tone === "green" && "bg-st-done/15 text-st-done",
-        tone === "muted" && "bg-muted text-muted-foreground",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
+const cardFrame = "group flex min-h-[140px] min-w-0 gap-4 rounded-xl bg-card pr-4 shadow-panel ring-1 ring-border/50 transition-shadow hover:ring-primary/45 focus-within:ring-primary/45";
+const coverButton = "relative w-[100px] shrink-0 self-stretch overflow-hidden rounded-l-xl";
+const coverClass = "absolute inset-0 size-full";
+const cardBody = "flex min-w-0 flex-1 flex-col py-3.5";
 
 /** 追番进度卡（动画/三次元） */
 export function ProgressCard({ row }: { row: ProgressRow }) {
@@ -108,24 +97,19 @@ export function ProgressCard({ row }: { row: ProgressRow }) {
 
   return (
     <SubjectContextMenu card={card}>
-      <div
-        {...hover}
-        className={cn(
-          "group relative flex gap-3.5 rounded-xl border bg-card p-3 transition-colors hover:border-primary/35",
-          p.airsToday && !p.finished && "border-primary/30",
-        )}
-      >
-        <button type="button" onClick={() => nav.subject(card.id)} className="shrink-0" aria-label={title}>
+      <div {...hover} className={cardFrame}>
+        <button type="button" onClick={() => nav.subject(card.id)} className={coverButton} aria-label={title}>
           <Cover
             images={card.images}
             width={200}
             alt={title}
             blur={card.nsfw && prefs.blurNsfw}
             fallbackIcon={SUBJECT_ICONS[card.type]}
-            className="aspect-[5/7] w-[72px] rounded-md shadow-poster"
+            className={coverClass}
+            imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:hover:scale-105"
           />
         </button>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className={cardBody}>
           <div className="flex items-start gap-1">
             <button
               type="button"
@@ -137,27 +121,31 @@ export function ProgressCard({ row }: { row: ProgressRow }) {
             </button>
             <CardMenu entry={entry} onWatchLatest={lastAired && p.behind > 1 ? () => eps && void watchUpTo(lastAired, eps) : undefined} />
           </div>
-          <div className="mt-0.5 truncate text-xs text-muted-foreground">{line}</div>
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {p.airsToday && !p.finished && <Badge tone="primary">今日更新</Badge>}
-            {row.bucket === "available" && p.behind > 1 && <Badge tone="amber">落后 {p.behind} 话</Badge>}
+          <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{line}</div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-muted-foreground tabular-nums empty:hidden">
+            {p.airsToday && !p.finished && (
+              <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+                <span className="size-[5px] rounded-full bg-current" />今日更新
+              </span>
+            )}
+            {row.bucket === "available" && p.behind > 1 && <span className="text-st-hold">落后 {p.behind} 话</span>}
             {row.bucket === "waiting" && p.nextAirdate && (
-              <Badge tone="muted">
+              <span>
                 {card.airWeekday ? `${WEEKDAY_LABELS[card.airWeekday]}更新 · ` : ""}
                 {relativeDay(p.nextAirdate)}
-              </Badge>
+              </span>
             )}
-            {p.finished && <Badge tone="green">追完了</Badge>}
+            {p.finished && <span className="text-st-done">追完了</span>}
           </div>
           <div className="mt-auto pt-2.5">
             <ProgressBar watched={p.watched} aired={p.aired} total={p.total} />
-            <div className="mt-2 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                {p.watched} / {p.total || "?"} 话
+            <div className="mt-2.5 flex items-center justify-between gap-1.5">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
+                <span><strong className="font-semibold text-foreground">{p.watched}</strong> / {p.total || "?"} 话</span>
                 {syncing && (
-                  <span title="正在同步到 Bangumi" className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/70">
-                    <Loader2 className="size-3 animate-spin" />
-                    同步中
+                  <span title="正在同步到 Bangumi" className="inline-flex min-w-0 items-center gap-1 text-[11px]">
+                    <Loader2 className="size-3 shrink-0 animate-spin" />
+                    <span className="truncate">同步中</span>
                   </span>
                 )}
               </span>
@@ -169,7 +157,7 @@ export function ProgressCard({ row }: { row: ProgressRow }) {
               ) : next && eps ? (
                 <Button
                   size="sm"
-                  variant={p.nextAired ? "default" : "outline"}
+                  variant={p.nextAired ? "accent" : "outline"}
                   onClick={() => watch(next, eps)}
                   title={p.nextAired ? undefined : "这一话还没播出，仍可提前标记"}
                 >
@@ -250,18 +238,19 @@ export function CounterCard({ entry }: { entry: Entry }) {
   const isBook = card.type === SubjectType.Book;
   return (
     <SubjectContextMenu card={card}>
-      <div className="group flex gap-3.5 rounded-xl border bg-card p-3 transition-colors hover:border-primary/35">
-        <button type="button" onClick={() => nav.subject(card.id)} className="shrink-0" aria-label={title}>
+      <div className={cardFrame}>
+        <button type="button" onClick={() => nav.subject(card.id)} className={coverButton} aria-label={title}>
           <Cover
             images={card.images}
             width={200}
             alt={title}
             blur={card.nsfw && prefs.blurNsfw}
             fallbackIcon={SUBJECT_ICONS[card.type]}
-            className="aspect-[5/7] w-[64px] rounded-md shadow-poster"
+            className={coverClass}
+            imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:hover:scale-105"
           />
         </button>
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className={cardBody}>
           <div className="flex items-start gap-1">
             <button
               type="button"
@@ -347,12 +336,12 @@ function Counter({
 /** 进度卡骨架 */
 export function ProgressCardSkeleton() {
   return (
-    <div className="flex gap-3.5 rounded-xl border bg-card p-3">
-      <div className="aspect-[5/7] w-[72px] animate-pulse rounded-md bg-muted" />
-      <div className="flex flex-1 flex-col gap-2 py-1">
+    <div className={cardFrame}>
+      <div className={cn(coverButton, "animate-pulse bg-muted")} />
+      <div className={cn(cardBody, "gap-2")}>
         <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
         <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
-        <div className="mt-auto h-1.5 animate-pulse rounded bg-muted" />
+        <div className="mt-auto h-[4px] animate-pulse bg-muted" />
         <div className="flex justify-between">
           <div className="h-3 w-12 animate-pulse rounded bg-muted" />
           <div className="h-7 w-24 animate-pulse rounded-md bg-muted" />

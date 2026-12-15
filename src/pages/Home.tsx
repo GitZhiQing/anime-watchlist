@@ -1,13 +1,12 @@
-import { useMemo, useState } from "react";
-import { CalendarDays, Compass, LogIn, PlayCircle, RotateCw, Sparkles } from "lucide-react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { CalendarDays, Compass, LogIn, PlayCircle, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  EmptyState,
-  ErrorState,
-  PageHeader,
-  PageScroll,
-  Section,
-} from "@/components/page";
+import { EmptyState, ErrorState, PageScroll, Section } from "@/components/page";
+import { Cover } from "@/components/subject/Cover";
+import { SubjectContextMenu } from "@/components/subject/SubjectContextMenu";
+import { useHoverPrefetch } from "@/hooks/useHoverPrefetch";
+import { titleOf, type SubjectCard } from "@/lib/model";
+import { usePrefs } from "@/lib/prefs";
 import { Poster, PosterSkeleton } from "@/components/subject/Poster";
 import { CounterCard, ProgressCard, ProgressCardSkeleton } from "@/components/subject/ProgressCard";
 import { useSetStatus } from "@/components/subject/StatusMenu";
@@ -20,10 +19,53 @@ import { compactNumber, isoWeekday } from "@/lib/utils";
 import { CollectionType } from "@/types/bgm";
 
 const WEEK = ["", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
+const cardGrid = "grid grid-cols-[repeat(auto-fill,minmax(330px,1fr))] gap-[16px]";
 
 function todayText() {
   const d = new Date();
   return `${d.getMonth() + 1}月${d.getDate()}日 ${WEEK[isoWeekday(d)]}`;
+}
+
+/** 只复用片单里的封面，不额外拉推荐数据。优先项居中，其余从中心向两侧铺开。 */
+function WatchBanner({ cards, children }: { cards: SubjectCard[]; children: ReactNode }) {
+  const [prefs] = usePrefs();
+  const covers = cards.filter((c) => c.images && !(c.nsfw && prefs.blurNsfw)).slice(0, 5);
+  return (
+    <header className="watch-banner">
+      <div className="relative z-10 w-fit">{children}</div>
+      <div className="watch-covers">
+        {covers.length === 0 && <img className="watch-mascot" src="/logo.svg" alt="" />}
+        {covers.map((card, i) => (
+          <BannerCover
+            key={card.id}
+            card={card}
+            index={i}
+            slot={(i % 2 ? -1 : 1) * Math.ceil(i / 2) + (covers.length % 2 ? 0 : 0.5)}
+          />
+        ))}
+      </div>
+    </header>
+  );
+}
+
+function BannerCover({ card, slot, index }: { card: SubjectCard; slot: number; index: number }) {
+  const hover = useHoverPrefetch(card.id);
+  const title = titleOf(card);
+  return (
+    <SubjectContextMenu card={card}>
+      <button
+        type="button"
+        {...hover}
+        title={title}
+        aria-label={`查看${title}`}
+        onClick={() => nav.subject(card.id)}
+        className="banner-cover"
+        style={{ "--slot": slot, "--depth": Math.abs(slot), "--order": 5 - index } as CSSProperties}
+      >
+        <Cover images={card.images} width={200} alt="" className="size-full rounded-md" />
+      </button>
+    </SubjectContextMenu>
+  );
 }
 
 /** 继续观看排序：今日更新 > 最新可看的一话越新越前 > 最近动过 */
@@ -55,28 +97,20 @@ function MyHome({ active }: { active: boolean }) {
     return { available, waiting, finished };
   }, [rows]);
 
-  const subtitle = (
-    <span>
-      {todayText()}
-      {todayCount > 0 && (
-        <>
-          {" · "}
-          <span className="font-medium text-primary">{todayCount} 部今天更新</span>
-        </>
-      )}
-      {behindEps > 0 && ` · ${behindEps} 话待看`}
-    </span>
-  );
+  const featured = [...groups.available, ...groups.waiting, ...groups.finished].map((r) => r.entry.subject);
 
   return (
-    <PageScroll>
-      <PageHeader
-        title="追番"
-        subtitle={subtitle}
-        actions={
+    <PageScroll className="pt-2">
+      <WatchBanner cards={featured}>
+        <div className="flex items-center gap-2 text-[13px] font-medium text-foreground/75 tabular-nums">
+          <CalendarDays className="size-4" />
+          {todayText()}
           <Button
             variant="ghost"
-            size="sm"
+            size="icon-xs"
+            className="ml-0.5 hover:bg-foreground/10"
+            title="刷新进度"
+            aria-label="刷新进度"
             disabled={refreshing}
             onClick={async () => {
               setRefreshing(true);
@@ -84,17 +118,25 @@ function MyHome({ active }: { active: boolean }) {
             }}
           >
             <RotateCw className={refreshing ? "size-3.5 animate-spin" : "size-3.5"} />
-            刷新
           </Button>
-        }
-      />
+        </div>
+        <h1 className="page-title my-2.5 text-[32px] leading-tight font-black tracking-wide">我的追番</h1>
+        <div className="flex items-baseline gap-4 text-[13px] font-medium text-foreground/80 tabular-nums">
+          {watching.isPending ? "正在读取进度…" : !watching.data ? "暂时无法读取进度" : (
+            <>
+              <span>今日更新 <b className="text-[17px] text-primary">{todayCount}</b> 部</span>
+              <span className="border-l border-foreground/20 pl-4 leading-none">还有 <b className="text-[17px] text-foreground">{behindEps}</b> 话待看</span>
+            </>
+          )}
+        </div>
+      </WatchBanner>
 
       {watching.error && !watching.data && (
         <ErrorState error={watching.error} onRetry={() => void watching.refetch()} className="mb-6" />
       )}
 
       {watching.isPending ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3">
+        <div className={cardGrid}>
           {Array.from({ length: 6 }, (_, i) => (
             <ProgressCardSkeleton key={i} />
           ))}
@@ -136,7 +178,7 @@ function MyHome({ active }: { active: boolean }) {
           )}
           {others.length > 0 && (
             <Section title="在读 · 在玩 · 在听" count={others.length}>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3">
+              <div className={cardGrid}>
                 {others.map((e) => (
                   <CounterCard key={e.subject.id} entry={e} />
                 ))}
@@ -153,7 +195,7 @@ function MyHome({ active }: { active: boolean }) {
 
 function CardGrid({ rows }: { rows: ProgressRow[] }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-3">
+    <div className={cardGrid}>
       {rows.map((r) => (
         <ProgressCard key={r.entry.subject.id} row={r} />
       ))}
@@ -207,26 +249,19 @@ function GuestHome({ active }: { active: boolean }) {
   const today = isoWeekday();
   const list = (cal.data?.[today] ?? []).slice().sort((a, b) => b.watchers - a.watchers);
   return (
-    <PageScroll>
-      <div className="relative mb-10 overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/20 via-primary/5 to-transparent p-8">
-        <Sparkles className="absolute -top-4 -right-4 size-40 text-primary/10" strokeWidth={1} />
-        <div className="relative max-w-xl">
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight">把追番这件事交给它</h1>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            登录 Bangumi 账号后，这里会列出你在看的每一部番：下一话是什么、今天谁更新了、落后了几话——点一下就记下进度，和
-            Bangumi 网页实时同步。
-          </p>
-          <div className="mt-6 flex gap-2">
-            <Button onClick={() => nav.root("settings")}>
-              <LogIn className="size-4" />
-              登录 Bangumi
-            </Button>
-            <Button variant="outline" onClick={() => nav.root("discover")}>
-              先随便逛逛
-            </Button>
-          </div>
+    <PageScroll className="pt-2">
+      <WatchBanner cards={list.map((item) => item.subject)}>
+        <h1 className="page-title text-[27px] font-black tracking-wide">追番计划</h1>
+        <p className="mt-1 text-[13px] text-foreground/80">登录后，接着上一话看下去。</p>
+        <div className="mt-4 flex gap-2">
+          <Button onClick={() => nav.root("settings")}>
+            <LogIn className="size-4" />登录 Bangumi
+          </Button>
+          <Button variant="ghost" className="hover:bg-foreground/10" onClick={() => nav.root("discover")}>
+            先随便逛逛
+          </Button>
         </div>
-      </div>
+      </WatchBanner>
       <Section title="今日放送" count={list.length || undefined} hint={todayText()}>
         {cal.isPending ? (
           <PosterSkeleton count={14} />
