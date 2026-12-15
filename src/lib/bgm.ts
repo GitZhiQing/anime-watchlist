@@ -14,7 +14,7 @@ export const WEB_BASE = "https://bgm.tv";
 // 用 localhost（符合 RFC 8252 loopback OAuth 推荐）；Rust 侧监听 IPv6 ::1。
 export const REDIRECT_URI = "http://localhost:7359/callback";
 export const USER_AGENT =
-  "GitZhiQing/anime-watchlist/2.1.0 (https://github.com/GitZhiQing/anime-watchlist)";
+  "GitZhiQing/anime-watchlist/2.2.0 (https://github.com/GitZhiQing/anime-watchlist)";
 
 /**
  * 不发 Origin 头。Bangumi 旧站 POST /oauth/access_token 对跨源 Origin 直接返回 403 空响应。
