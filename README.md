@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="public/logo.svg" alt="追番计划的电波猫图标" width="88" height="88" />
+  <img src="public/logo.svg" alt="追番计划图标" width="88" height="88" />
 </p>
 
 <h1 align="center">追番计划</h1>
 
 <p align="center">
-  <strong>今天哪部更新了？上次看到第几话？</strong><br />
-  在 Windows 桌面查看新番放送、记录观看进度，和 <a href="https://bgm.tv">Bangumi</a> 同步收藏。
+  <strong>是啊，今天看什么？</strong><br />
+  基于 <a href="https://bgm.tv/">Bangumi</a> API 在 Windows 桌面查看新番放送、记录观看进度。
 </p>
 
 <p align="center">
@@ -17,7 +17,7 @@
   <a href="#本地开发">本地开发</a>
 </p>
 
-[![暗色追番首页：今日更新、待看话数、下一话与观看进度](image/README/home.webp)](image/README/home.webp)
+[![暗色追番首页：继续观看、待看话数与观看进度](image/README/home.webp)](image/README/home.webp)
 
 首页把有新一话可看的作品放在「继续观看」，追平的放进「等待更新」。看完一集，点一下 **看完第 N 话**；连看了好几集，打开剧集列表，选中最后看完的那一话，点 **看到这里**。
 
@@ -26,9 +26,9 @@
 ## 首次使用
 
 1. **启动应用**：从 [Releases](https://github.com/GitZhiQing/anime-watchlist/releases) 下载 Windows 便携版 ZIP，完整解压后双击 `anime-watchlist.exe`，保留同目录的 `dist` 文件夹。无需安装，支持 Windows 10 / 11。
-2. **先逛逛**：不登录也能看时间表、浏览热门作品和搜索条目。追番计划用于查资料和记进度，不提供视频播放。
+2. **先逛逛**：不登录也能看新番放送、浏览热门作品和搜索条目。追番计划用于查资料和记进度，不提供视频播放。
 3. **连接 Bangumi**：按 `Ctrl + ,` 打开设置。在 [Bangumi 开发者平台](https://bgm.tv/dev/app) 创建应用，把 **App ID** 和 **App Secret** 填进「账号」，点击「登录并授权」，在浏览器中允许授权。
-4. **开始追番**：已有的「在看」作品会出现在首页。新用户可以在「时间表」或「发现」中右键点击海报，选择「在看」。
+4. **开始追番**：已有的「在看」作品会出现在首页。新用户可以在「新番」或「发现」中右键点击海报，选择「在看」。
 
 默认使用自动回调，无需登记回调地址。如果授权后没有自动返回，可在「高级选项」中切换为手动授权。仅在启用固定端口时，才需要把界面显示的回调地址登记到开发者平台。
 
@@ -42,16 +42,16 @@
 | :---: | :---: |
 | [![浅色详情页：标题旁的 Bangumi 外链、我的评分和剧集格子](image/README/subject.webp)](image/README/subject.webp) | [![暗色制作页：主创卡片、按职务分组的名单与搜索框](image/README/staff.webp)](image/README/staff.webp) |
 
-- **给收藏打分**：一星一分。悬停或用方向键预览评语，点击、按 `Enter` 或空格确认。再点相同分数不会清空；用旁边的 `×` 清除，改分和清除都可撤销。
+- **给收藏打分**：一星一分。悬停或用方向键预览评语，点击、按 `Enter` 或空格确认；改分后可撤销。
 - **找人和作品**：在「制作」中按中文名、原名或职务搜索，折叠名单也能搜到。从角色查到声优，再点进其他作品，后退时保留原来的标签页和滚动位置。
 
 ### 选下一部番
 
-| 时间表 · 按天或整周浏览 | 发现 · 热门、季度新番与排行榜 |
+| 新番 · 单日或整周浏览 | 发现 · 热门、季度新番与排行榜 |
 | :---: | :---: |
-| [![浅色时间表：本周放送日历与我收藏的筛选](image/README/schedule.webp)](image/README/schedule.webp) | [![暗色发现页：动画排行榜、类型切换与搜索](image/README/discover.webp)](image/README/discover.webp) |
+| [![浅色新番页：本周放送日历、我收藏的筛选与单日/整周切换](image/README/schedule.webp)](image/README/schedule.webp) | [![暗色发现页：动画排行榜、类型切换与搜索](image/README/discover.webp)](image/README/discover.webp) |
 
-时间表可以只看「我收藏的」。已经有目标时，按 `Ctrl + K` 同时查找自己的收藏和 Bangumi 条目。右键点击海报、进度卡或收藏列表行，可以改收藏状态、复制标题或打开原站。
+新番可以只看「我收藏的」。已经有目标时，按 `Ctrl + K` 同时查找自己的收藏和 Bangumi 条目。右键点击海报、进度卡或收藏列表行，可以改收藏状态、复制标题或打开原站。
 
 ### 整理收藏，回顾观看记录
 
@@ -66,7 +66,7 @@
 | 操作 | 快捷键 |
 | --- | --- |
 | 搜索收藏和条目 | `Ctrl + K` 或 `/` |
-| 依次切换到追番、时间表、发现、收藏、统计 | `Ctrl + 1` 至 `Ctrl + 5` |
+| 依次切换到追番、新番、发现、收藏、统计 | `Ctrl + 1` 至 `Ctrl + 5` |
 | 收起或展开侧边栏 | `Ctrl + B` |
 | 打开设置 | `Ctrl + ,` |
 | 后退 / 前进 | `Alt + ←` / `Alt + →` 或鼠标侧键 |
