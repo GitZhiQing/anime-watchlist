@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Check, CheckCheck, ExternalLink, Loader2, Minus, MoreHorizontal, PanelRightOpen, Plus } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/button";
@@ -47,24 +48,31 @@ export function ProgressBar({
   className?: string;
 }) {
   const t = Math.max(total, watched, 1);
+  const seg = Math.min(t, 24);
   return (
-    <div aria-hidden className={cn("relative h-[4px] overflow-hidden rounded-xs bg-foreground/10", className)}>
+    <div
+      aria-hidden
+      className={cn("seg-bar relative h-[7px] overflow-hidden", className)}
+      style={{ "--seg": seg } as CSSProperties}
+    >
       <div
-        className="absolute inset-y-0 left-0 bg-track/30"
+        className="absolute inset-y-0 left-0 bg-[var(--bar-aired)]"
         style={{ width: `${Math.min(100, (Math.max(aired, watched) / t) * 100)}%` }}
       />
       <div
-        className="absolute inset-y-0 left-0 bg-track transition-[width] duration-300"
+        className="absolute inset-y-0 left-0 bg-[var(--bar-fill)] transition-[width] duration-300"
         style={{ width: `${Math.min(100, (watched / t) * 100)}%` }}
       />
     </div>
   );
 }
 
-const cardFrame = "group flex min-h-[140px] min-w-0 gap-4 rounded-xl bg-card pr-4 shadow-panel ring-1 ring-border/50 transition-shadow hover:ring-primary/45 focus-within:ring-primary/45";
-const coverButton = "relative w-[100px] shrink-0 self-stretch overflow-hidden rounded-l-xl";
+const cardFrame =
+  "group flex min-h-[136px] min-w-0 gap-0 rounded-[6px] border-2 border-[var(--panel-line)] bg-card shadow-[4px_4px_0_var(--hard-shadow)] transition-[box-shadow,border-color] hover:border-primary hover:shadow-[6px_6px_0_var(--hard-shadow)] focus-within:border-primary";
+const coverButton =
+  "relative m-2 mr-0 w-[86px] shrink-0 self-stretch overflow-hidden rounded-[3px] border-2 border-[var(--line-strong)] bg-muted";
 const coverClass = "absolute inset-0 size-full";
-const cardBody = "flex min-w-0 flex-1 flex-col py-3.5";
+const cardBody = "flex min-w-0 flex-1 flex-col py-2.5 pr-3 pl-2";
 
 /** 追番进度卡（动画/三次元） */
 export function ProgressCard({ row }: { row: ProgressRow }) {
@@ -84,8 +92,11 @@ export function ProgressCard({ row }: { row: ProgressRow }) {
   else if (next) {
     line = (
       <>
-        <span className="font-medium text-foreground/90">第 {epCode(next)} 话</span>
-        {epTitle(next) && <span className="ml-1.5">{epTitle(next)}</span>}
+        <span className="-skew-x-3 shrink-0 rounded-[2px] border-[1.5px] border-[var(--btn-line)] bg-primary px-1.5 py-0.5 font-display text-[10.5px] leading-none font-extrabold text-primary-foreground">
+          EP {epCode(next)}
+        </span>
+        <span className="shrink-0 font-bold text-foreground/90">第 {epCode(next)} 话</span>
+        {epTitle(next) && <span className="truncate">{epTitle(next)}</span>}
       </>
     );
   } else if (!p.exact && p.total) line = `看到第 ${p.watched} 话`;
@@ -106,7 +117,7 @@ export function ProgressCard({ row }: { row: ProgressRow }) {
             blur={card.nsfw && prefs.blurNsfw}
             fallbackIcon={SUBJECT_ICONS[card.type]}
             className={coverClass}
-            imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:hover:scale-105"
+            imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:group-hover:scale-105"
           />
         </button>
         <div className={cardBody}>
@@ -114,34 +125,34 @@ export function ProgressCard({ row }: { row: ProgressRow }) {
             <button
               type="button"
               onClick={() => nav.subject(card.id)}
-              className="min-w-0 flex-1 truncate text-left text-[15px] font-semibold hover:text-primary"
+              className="min-w-0 flex-1 truncate text-left font-display text-[14.5px] font-extrabold tracking-tight hover:text-accent-foreground"
               title={title}
             >
               {title}
             </button>
             <CardMenu entry={entry} onWatchLatest={lastAired && p.behind > 1 ? () => eps && void watchUpTo(lastAired, eps) : undefined} />
           </div>
-          <div className="mt-0.5 truncate text-[12px] text-muted-foreground">{line}</div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 text-muted-foreground tabular-nums empty:hidden">
+          <div className="mt-1 flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">{line}</div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] leading-4 font-semibold text-muted-foreground tabular-nums empty:hidden">
             {p.airsToday && !p.finished && (
-              <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-                <span className="size-[5px] rounded-full bg-current" />今日更新
+              <span className="inline-flex items-center gap-1.5 font-bold text-accent-foreground">
+                <span className="size-[5px] rounded-[1px] bg-current" />今日更新
               </span>
             )}
-            {row.bucket === "available" && p.behind > 1 && <span className="text-st-hold">落后 {p.behind} 话</span>}
+            {row.bucket === "available" && p.behind > 1 && <span className="font-bold text-st-hold">落后 {p.behind} 话</span>}
             {row.bucket === "waiting" && p.nextAirdate && (
               <span>
                 {card.airWeekday ? `${WEEKDAY_LABELS[card.airWeekday]}更新 · ` : ""}
                 {relativeDay(p.nextAirdate)}
               </span>
             )}
-            {p.finished && <span className="text-st-done">追完了</span>}
+            {p.finished && <span className="font-bold text-st-done">追完了</span>}
           </div>
           <div className="mt-auto pt-2.5">
             <ProgressBar watched={p.watched} aired={p.aired} total={p.total} />
-            <div className="mt-2.5 flex items-center justify-between gap-1.5">
+            <div className="mt-2 flex items-center justify-between gap-1.5">
               <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] whitespace-nowrap text-muted-foreground tabular-nums">
-                <span><strong className="font-semibold text-foreground">{p.watched}</strong> / {p.total || "?"} 话</span>
+                <span><strong className="font-display text-[15px] font-extrabold text-foreground">{p.watched}</strong> / {p.total || "?"} 话</span>
                 {syncing && (
                   <span title="正在同步到 Bangumi" className="inline-flex min-w-0 items-center gap-1 text-[11px]">
                     <Loader2 className="size-3 shrink-0 animate-spin" />
@@ -150,14 +161,20 @@ export function ProgressCard({ row }: { row: ProgressRow }) {
                 )}
               </span>
               {p.finished ? (
-                <Button size="sm" variant="secondary" onClick={() => void save(card, { type: CollectionType.Done })}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-[31px] border-2 px-2.5"
+                  onClick={() => void save(card, { type: CollectionType.Done })}
+                >
                   <CheckCheck className="size-3.5" />
                   标为看过
                 </Button>
               ) : next && eps ? (
                 <Button
                   size="sm"
-                  variant={p.nextAired ? "accent" : "outline"}
+                  variant={p.nextAired ? "default" : "outline"}
+                  className="h-[31px] border-2 px-2.5 font-extrabold"
                   onClick={() => watch(next, eps)}
                   title={p.nextAired ? undefined : "这一话还没播出，仍可提前标记"}
                 >
@@ -191,7 +208,7 @@ function CardMenu({ entry, onWatchLatest }: { entry: Entry; onWatchLatest?: () =
         <button
           type="button"
           aria-label="更多操作"
-          className="-mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
+          className="-mt-0.5 -mr-1 flex size-7 shrink-0 items-center justify-center rounded-[4px] text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent hover:text-accent-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
         >
           <MoreHorizontal className="size-4" />
         </button>
@@ -247,7 +264,7 @@ export function CounterCard({ entry }: { entry: Entry }) {
             blur={card.nsfw && prefs.blurNsfw}
             fallbackIcon={SUBJECT_ICONS[card.type]}
             className={coverClass}
-            imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:hover:scale-105"
+            imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:group-hover:scale-105"
           />
         </button>
         <div className={cardBody}>
@@ -255,13 +272,13 @@ export function CounterCard({ entry }: { entry: Entry }) {
             <button
               type="button"
               onClick={() => nav.subject(card.id)}
-              className="min-w-0 flex-1 truncate text-left text-[15px] font-semibold hover:text-primary"
+              className="min-w-0 flex-1 truncate text-left font-display text-[14.5px] font-extrabold tracking-tight hover:text-accent-foreground"
             >
               {title}
             </button>
             <CardMenu entry={entry} />
           </div>
-          <div className="mt-0.5 text-xs text-muted-foreground">{statusLabel(it.type, card.type)}</div>
+          <div className="mt-1 text-xs font-semibold text-muted-foreground">{statusLabel(it.type, card.type)}</div>
           {isBook ? (
             <div className="mt-auto space-y-1.5 pt-2">
               <Counter
@@ -315,7 +332,7 @@ function Counter({
           aria-label={`${label}数 -1`}
           disabled={value <= 0}
           onClick={() => onChange(value - 1)}
-          className="flex size-6 items-center justify-center rounded-l-md border text-muted-foreground hover:bg-muted disabled:opacity-40"
+          className="flex size-6 items-center justify-center rounded-l-[4px] border-2 border-[var(--line-strong)] bg-card text-muted-foreground shadow-[1.5px_1.5px_0_var(--hard-shadow)] hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
         >
           <Minus className="size-3" />
         </button>
@@ -324,7 +341,7 @@ function Counter({
           aria-label={`${label}数 +1`}
           disabled={!!total && value >= total}
           onClick={() => onChange(value + 1)}
-          className="flex size-6 items-center justify-center rounded-r-md border border-l-0 text-muted-foreground hover:bg-muted disabled:opacity-40"
+          className="flex size-6 items-center justify-center rounded-r-[4px] border-2 border-l-0 border-[var(--line-strong)] bg-card text-muted-foreground shadow-[1.5px_1.5px_0_var(--hard-shadow)] hover:bg-accent hover:text-accent-foreground disabled:opacity-40"
         >
           <Plus className="size-3" />
         </button>

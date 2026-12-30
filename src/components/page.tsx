@@ -29,8 +29,8 @@ export function PageHeader({
   return (
     <header className={cn("mb-6 flex items-end justify-between gap-4", className)}>
       <div className="min-w-0">
-        <h1 className="page-title text-[27px] leading-tight font-bold">{title}</h1>
-        {subtitle && <div className="mt-1.5 text-[13px] text-muted-foreground tabular-nums">{subtitle}</div>}
+        <h1 className="page-title text-[28px] leading-tight font-black tracking-tight">{title}</h1>
+        {subtitle && <div className="mt-2 text-[13px] font-medium text-muted-foreground tabular-nums">{subtitle}</div>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
@@ -54,11 +54,15 @@ export function Section({
 }) {
   return (
     <section className={cn("mb-10", className)}>
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <div className="flex items-baseline gap-2.5">
-          <h2 className="section-title text-[17px] font-bold">{title}</h2>
-          {count != null && <span className="text-[14px] font-semibold text-muted-foreground tabular-nums">{count}</span>}
-          {hint && <span className="ml-1 text-[12px] text-muted-foreground">{hint}</span>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 className="section-title text-[15px] font-extrabold">{title}</h2>
+          {count != null && (
+            <span className="rounded-[3px] border-[1.5px] border-[var(--btn-line)] bg-primary px-1.5 py-1 font-display text-[11px] leading-none font-extrabold text-primary-foreground">
+              {count}
+            </span>
+          )}
+          {hint && <span className="ml-1 text-[12px] font-medium text-muted-foreground">{hint}</span>}
         </div>
         {action}
       </div>
@@ -82,8 +86,12 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center px-6 py-16 text-center", className)}>
-      {Icon && <Icon className="mb-4 size-9 text-muted-foreground" strokeWidth={1.5} />}
-      <div className="text-[15px] font-medium">{title}</div>
+      {Icon && (
+        <span className="mb-4 grid size-14 place-items-center rounded-[8px] border-2 border-dashed border-[var(--line-strong)] bg-card text-primary shadow-[3px_3px_0_var(--hard-shadow)]">
+          <Icon className="size-6" strokeWidth={2} />
+        </span>
+      )}
+      <div className="font-display text-[16px] font-extrabold tracking-tight">{title}</div>
       {description && (
         <div className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</div>
       )}
@@ -105,7 +113,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm",
+        "flex items-center gap-3 rounded-[6px] border-2 border-destructive/60 bg-destructive/10 px-4 py-3 text-sm shadow-[3px_3px_0_var(--hard-shadow)]",
         className,
       )}
     >
@@ -164,7 +172,7 @@ export function Segmented<T extends string | number>({
       aria-label={ariaLabel}
       className={cn(
         "inline-flex items-center",
-        line ? "gap-5" : "gap-0.5 rounded-lg border bg-muted/60 p-0.5",
+        line ? "gap-5" : "gap-0.5 rounded-[5px] border-2 border-[var(--panel-line)] bg-card p-0.5 shadow-[2px_2px_0_var(--hard-shadow)]",
         className,
       )}
       onKeyDown={(e) => {
@@ -187,20 +195,29 @@ export function Segmented<T extends string | number>({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(it.value)}
             className={cn(
-              "inline-flex items-center gap-1.5 font-medium whitespace-nowrap transition-colors",
+              "inline-flex items-center gap-1.5 font-bold whitespace-nowrap transition-colors",
               line
-                ? "-mb-px h-11 border-b-2 border-transparent text-[13.5px]"
-                : cn("rounded-sm", size === "sm" ? "h-7 px-2.5 text-[12px]" : "h-8 px-3 text-[13px]"),
+                ? "-mb-px h-11 border-b-[3px] border-transparent text-[13.5px]"
+                : cn(
+                    "rounded-[3px] border border-transparent",
+                    size === "sm" ? "h-7 px-2.5 text-[12px]" : "h-8 px-3 text-[13px]",
+                  ),
               !active && "text-muted-foreground hover:text-foreground",
-              active && (line
-                ? "border-primary font-semibold text-foreground"
-                : "bg-card text-foreground shadow-xs ring-1 ring-border dark:bg-secondary"),
+              active &&
+                (line
+                  ? "border-primary font-extrabold text-foreground"
+                  : "border-[var(--btn-line)] bg-primary font-extrabold text-primary-foreground"),
             )}
           >
             {Icon && <Icon className="size-3.5" />}
             {it.label}
             {it.count != null && (
-              <span className={cn("text-[11px] tabular-nums", active ? "text-muted-foreground" : "opacity-70")}>
+              <span
+                className={cn(
+                  "font-display text-[11px] font-bold tabular-nums",
+                  active ? "text-current" : "text-muted-foreground",
+                )}
+              >
                 {it.count}
               </span>
             )}
@@ -231,15 +248,15 @@ export function Chip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[12px] whitespace-nowrap transition-colors",
+        "inline-flex h-7 items-center gap-1.5 rounded-[4px] border-[1.5px] px-2.5 text-[12px] font-semibold whitespace-nowrap transition-colors",
         active
-          ? "bg-accent font-medium text-accent-foreground"
-          : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "border-[var(--btn-line)] bg-primary font-extrabold text-primary-foreground shadow-[2px_2px_0_var(--btn-shadow)]"
+          : "border-transparent text-muted-foreground hover:border-[var(--line-strong)] hover:bg-card hover:text-foreground",
         className,
       )}
     >
       {children}
-      {count != null && <span className="tabular-nums opacity-70">{count}</span>}
+      {count != null && <span className="font-display text-[11px] font-semibold tabular-nums">{count}</span>}
     </button>
   );
 }

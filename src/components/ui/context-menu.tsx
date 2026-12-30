@@ -5,10 +5,10 @@ import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const itemClass =
-  "relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground"
+  "relative flex cursor-pointer items-center gap-2 rounded-[4px] px-2 py-1.5 text-sm outline-hidden select-none focus:bg-primary focus:text-primary-foreground focus:*:[svg]:text-primary-foreground! data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground"
 
 const contentClass =
-  "z-50 min-w-[10rem] overflow-hidden rounded-lg border bg-popover p-1 text-popover-foreground shadow-xl data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
+  "z-50 min-w-[10rem] overflow-hidden rounded-[6px] border-2 border-[var(--panel-line)] bg-popover p-1 text-popover-foreground shadow-[4px_4px_0_var(--hard-shadow)] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
 
 function ContextMenu(props: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
@@ -65,7 +65,7 @@ function ContextMenuLabel({
 }: React.ComponentProps<typeof ContextMenuPrimitive.Label>) {
   return (
     <ContextMenuPrimitive.Label
-      className={cn("px-2 py-1.5 text-xs font-medium text-muted-foreground", className)}
+      className={cn("px-2 py-1.5 font-display text-[11px] font-bold text-muted-foreground", className)}
       {...props}
     />
   )
@@ -89,7 +89,11 @@ function ContextMenuSubTrigger({
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
   return (
     <ContextMenuPrimitive.SubTrigger
-      className={cn(itemClass, "data-[state=open]:bg-accent", className)}
+      className={cn(
+        itemClass,
+        "data-[state=open]:bg-primary data-[state=open]:text-primary-foreground data-[state=open]:*:[svg]:text-primary-foreground!",
+        className,
+      )}
       {...props}
     >
       {children}

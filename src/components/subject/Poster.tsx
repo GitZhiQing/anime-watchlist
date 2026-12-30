@@ -42,7 +42,7 @@ export function Poster({
         <button
           type="button"
           onClick={() => nav.subject(card.id)}
-          className="peer block w-full rounded-md text-left"
+          className="peer block w-full rounded-[6px] text-left"
           title={title}
         >
           <div className="relative">
@@ -52,7 +52,7 @@ export function Poster({
               width={400}
               blur={card.nsfw && prefs.blurNsfw}
               fallbackIcon={SUBJECT_ICONS[card.type]}
-              className="aspect-[5/7] w-full rounded-lg shadow-poster ring-1 ring-border transition-shadow group-hover:ring-primary/65"
+              className="aspect-[5/7] w-full rounded-[6px] border-2 border-[var(--line-strong)] shadow-[4px_4px_0_var(--hard-shadow)] transition-[box-shadow,border-color] group-hover:border-primary group-hover:shadow-[6px_6px_0_var(--hard-shadow)]"
               imgClassName="motion-safe:transition-[opacity,filter,scale] motion-safe:duration-300 motion-safe:group-hover:scale-[1.035] motion-reduce:scale-100"
             />
             {topLeft && <div className="absolute top-1.5 left-1.5 flex gap-1">{topLeft}</div>}
@@ -65,8 +65,8 @@ export function Poster({
               />
             )}
           </div>
-          <div className="mt-2.5 line-clamp-2 text-[14px] leading-[1.45] font-semibold transition-colors group-hover:text-primary">{title}</div>
-          <div className="mt-1 truncate text-[12px] leading-4 text-muted-foreground tabular-nums">
+          <div className="mt-2.5 line-clamp-2 font-display text-[14px] leading-[1.4] font-extrabold tracking-tight transition-colors group-hover:text-accent-foreground">{title}</div>
+          <div className="mt-1 truncate text-[12px] leading-4 font-medium text-muted-foreground tabular-nums">
             {caption ?? <DefaultCaption card={card} />}
           </div>
         </button>
@@ -79,7 +79,7 @@ export function Poster({
               e.stopPropagation();
               setStatus(card, CollectionType.Wish, null);
             }}
-            className="absolute top-2 right-2 flex size-7 items-center justify-center rounded-sm bg-black/65 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100 hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100"
+            className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-[3px] border-2 border-[var(--btn-line)] bg-[var(--yellow)] text-[#15141B] opacity-0 shadow-[2px_2px_0_var(--hard-shadow)] transition-opacity group-hover:opacity-100 peer-focus-visible:opacity-100 hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100"
           >
             <Heart className="size-3.5" />
           </button>
@@ -90,7 +90,7 @@ export function Poster({
 }
 
 export function ScoreText({ score, className }: { score?: number; className?: string }) {
-  if (!score) return <span className={cn("text-muted-foreground/60", className)}>暂无评分</span>;
+  if (!score) return <span className={cn("text-muted-foreground", className)}>暂无评分</span>;
   return (
     <span className={cn("inline-flex items-center gap-0.5 tabular-nums", className)}>
       <Star className="size-3 fill-star text-star" />
@@ -115,7 +115,7 @@ export function PosterSkeleton({ count = 12 }: { count?: number }) {
     <div className="poster-grid">
       {Array.from({ length: count }, (_, i) => (
         <div key={i}>
-          <div className="aspect-[5/7] animate-pulse rounded-lg bg-muted" />
+          <div className="aspect-[5/7] animate-pulse rounded-[6px] border-2 border-[var(--line)] bg-muted" />
           <div className="mt-2 h-3.5 w-4/5 animate-pulse rounded bg-muted" />
           <div className="mt-1.5 h-3 w-1/2 animate-pulse rounded bg-muted" />
         </div>

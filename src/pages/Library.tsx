@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowDownWideNarrow, Bookmark, LayoutGrid, List, LogIn, Search, Star, X } from "lucide-react";
+import { ArrowDownWideNarrow, Bookmark, LogIn, Search, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -158,8 +158,8 @@ function MyLibrary() {
               value={prefs.libraryView}
               onChange={(v) => setPrefs({ libraryView: v })}
               items={[
-                { value: "grid", label: "", icon: LayoutGrid },
-                { value: "list", label: "", icon: List },
+                { value: "grid", label: "网格" },
+                { value: "list", label: "列表" },
               ]}
             />
           </>
@@ -167,7 +167,7 @@ function MyLibrary() {
       />
 
       <div className="sticky top-0 z-10 -mx-8 mb-4 space-y-3 bg-background/95 px-8 pb-3 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-3 border-b">
+        <div className="flex flex-wrap items-center gap-3 border-b-2 border-[var(--panel-line)]">
           <Segmented appearance="line" ariaLabel="收藏状态" value={status} onChange={setStatus} items={statusItems} />
           <div className="relative my-1 ml-auto w-56">
             <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -175,14 +175,14 @@ function MyLibrary() {
               value={kw}
               onChange={(e) => setKw(e.target.value)}
               placeholder="查找收藏"
-              className="h-8 w-full rounded-md border bg-card pr-7 pl-8 text-[13px] transition-colors hover:border-primary/45"
+              className="h-8 w-full rounded-[4px] border-2 border-[var(--input)] bg-card pr-7 pl-8 text-[13px] shadow-[2px_2px_0_var(--hard-shadow)] transition-colors hover:border-primary"
             />
             {kw && (
               <button
                 type="button"
                 aria-label="清除"
                 onClick={() => setKw("")}
-                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted"
+                className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-[3px] p-0.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <X className="size-3.5" />
               </button>
@@ -214,7 +214,7 @@ function MyLibrary() {
           ))}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border">
+        <div className="onair-panel overflow-hidden">
           {list.map((e, i) => (
             <LibraryRow key={e.subject.id} e={e} odd={i % 2 === 1} />
           ))}
@@ -230,8 +230,8 @@ function EntryCaption({ e }: { e: Entry }) {
     return <span className="tabular-nums">看到 {it.epStatus}/{e.subject.eps} 话</span>;
   if (it.rate > 0)
     return (
-      <span className="inline-flex items-center gap-0.5 font-medium text-foreground/80">
-        <Star className="size-3 fill-primary text-primary" />我 {it.rate}
+      <span className="inline-flex items-center gap-0.5 font-bold text-foreground/85">
+        <Star className="size-3 fill-star text-star" />我 {it.rate}
       </span>
     );
   return <ScoreText score={e.subject.score} />;
@@ -249,8 +249,8 @@ function LibraryRow({ e, odd }: { e: Entry; odd: boolean }) {
         {...hover}
         onClick={() => nav.subject(s.id)}
         className={cn(
-          "grid w-full grid-cols-[40px_minmax(0,1fr)_72px_80px_96px_96px_88px] items-center gap-4 px-4 py-2 text-left text-[13px] transition-colors hover:bg-accent/60",
-          odd && "bg-muted/30",
+          "grid w-full grid-cols-[40px_minmax(0,1fr)_72px_80px_96px_96px_88px] items-center gap-4 px-4 py-2 text-left text-[13px] transition-colors hover:bg-accent/70",
+          odd && "bg-muted/50",
         )}
       >
         <Cover
@@ -259,10 +259,10 @@ function LibraryRow({ e, odd }: { e: Entry; odd: boolean }) {
           alt=""
           blur={s.nsfw && prefs.blurNsfw}
           fallbackIcon={SUBJECT_ICONS[s.type]}
-          className="aspect-[5/7] w-10 rounded"
+          className="aspect-[5/7] w-10 rounded-[3px] border-2 border-[var(--line-strong)]"
         />
         <div className="min-w-0">
-          <div className="truncate font-medium">{titleOf(s)}</div>
+          <div className="truncate font-display font-extrabold">{titleOf(s)}</div>
           <div className="truncate text-xs text-muted-foreground">
             {subtitleOf(s) ?? (s.date ? s.date : "")}
           </div>
@@ -271,12 +271,12 @@ function LibraryRow({ e, odd }: { e: Entry; odd: boolean }) {
         <StatusPill type={it.type} subjectType={s.type} className="justify-self-start" />
         <span className="text-xs">
           {it.rate > 0 ? (
-            <span className="inline-flex items-center gap-1 font-medium">
-              <Star className="size-3 fill-primary text-primary" />
+            <span className="inline-flex items-center gap-1 font-bold">
+              <Star className="size-3 fill-star text-star" />
               {it.rate}
             </span>
           ) : (
-            <span className="text-muted-foreground/60">未评分</span>
+            <span className="text-muted-foreground">未评分</span>
           )}
           <span className="ml-2 text-muted-foreground">
             <ScoreText score={s.score} />

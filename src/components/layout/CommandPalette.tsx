@@ -98,7 +98,7 @@ export function CommandPalette() {
     out.push({
       kind: "page",
       key: "all",
-      label: `在「发现」中搜索「${query}」的全部结果`,
+      label: `在发现页搜索 ${query} 的全部结果`,
       icon: ArrowRight,
       run: () => nav.root("discover", query),
       group: "更多",
@@ -125,10 +125,10 @@ export function CommandPalette() {
   return (
     <DialogPrimitive.Root open={isOpen} onOpenChange={setOpen}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed top-[12vh] left-1/2 z-50 flex max-h-[70vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border bg-popover text-popover-foreground shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]"
+          className="fixed top-[12vh] left-1/2 z-50 flex max-h-[70vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-[8px] border-2 border-[var(--panel-line)] bg-popover text-popover-foreground shadow-[6px_6px_0_var(--hard-shadow)] outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.98]"
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               setActive((a) => Math.min(items.length - 1, a + 1));
@@ -143,14 +143,14 @@ export function CommandPalette() {
           }}
         >
           <DialogPrimitive.Title className="sr-only">搜索</DialogPrimitive.Title>
-          <div className="relative border-b p-1.5">
+          <div className="relative border-b-2 border-[var(--line)] p-1.5">
             <Search className="pointer-events-none absolute top-1/2 left-5 size-4.5 -translate-y-1/2 text-muted-foreground" />
             <input
               autoFocus
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="搜索动画、书籍、游戏，或我的收藏…"
-              className="h-10 w-full rounded-lg bg-transparent pr-10 pl-10 text-[15px] placeholder:text-muted-foreground/70"
+              className="h-10 w-full rounded-[4px] bg-transparent pr-10 pl-10 text-[15px] font-medium placeholder:text-muted-foreground"
             />
             {remote.isFetching && (
               <Loader2 className="absolute top-1/2 right-5 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
@@ -163,7 +163,7 @@ export function CommandPalette() {
               return (
                 <div key={it.key}>
                   {header && (
-                    <div className="px-2.5 pt-2.5 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground">
+                    <div className="px-2.5 pt-2.5 pb-1 font-display text-[11px] font-bold text-muted-foreground">
                       {header}
                     </div>
                   )}
@@ -173,8 +173,9 @@ export function CommandPalette() {
                     onMouseMove={() => setActive(i)}
                     onClick={() => run(it)}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left",
-                      i === active && "bg-accent text-accent-foreground",
+                      "flex w-full items-center gap-3 rounded-[4px] border-2 border-transparent px-2.5 py-2 text-left transition-colors",
+                      i === active &&
+                        "border-[var(--btn-line)] bg-primary text-primary-foreground shadow-[2px_2px_0_var(--btn-shadow)]",
                     )}
                   >
                     {it.kind === "subject" ? (
@@ -184,27 +185,48 @@ export function CommandPalette() {
                           width={200}
                           alt=""
                           fallbackIcon={SUBJECT_ICONS[it.card.type]}
-                          className="h-12 w-9 shrink-0 rounded"
+                          className="h-12 w-9 shrink-0 rounded-[3px] border-2 border-[var(--line-strong)]"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-medium">{titleOf(it.card)}</div>
-                          <div className="truncate text-xs text-muted-foreground">
+                          <div className="truncate font-display text-sm font-extrabold">{titleOf(it.card)}</div>
+                          <div
+                            className={cn(
+                              "truncate text-xs",
+                              i === active ? "text-primary-foreground" : "text-muted-foreground",
+                            )}
+                          >
                             {SUBJECT_LABELS[it.card.type]}
                             {it.card.date ? ` · ${it.card.date.slice(0, 4)}` : ""}
                             {subtitleOf(it.card) ? ` · ${subtitleOf(it.card)}` : ""}
                           </div>
                         </div>
-                        {it.interest && <StatusPill type={it.interest.type} subjectType={it.card.type} />}
+                        {it.interest && (
+                          <StatusPill
+                            type={it.interest.type}
+                            subjectType={it.card.type}
+                            className={cn(
+                              i === active &&
+                                "rounded-[3px] border-2 border-[var(--btn-line)] bg-card px-1.5 py-0.5 text-card-foreground shadow-[1.5px_1.5px_0_var(--hard-shadow)]",
+                            )}
+                          />
+                        )}
                       </>
                     ) : (
                       <>
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted">
+                        <span
+                          className={cn(
+                            "flex size-9 shrink-0 items-center justify-center rounded-[4px] border-2",
+                            i === active
+                              ? "border-[var(--btn-line)] bg-card text-card-foreground"
+                              : "border-[var(--line)] bg-muted",
+                          )}
+                        >
                           {it.icon ? <it.icon className="size-4" /> : <ArrowRight className="size-4" />}
                         </span>
                         <span className="flex-1 truncate text-sm">{it.label}</span>
                       </>
                     )}
-                    {i === active && <CornerDownLeft className="size-3.5 shrink-0 opacity-50" />}
+                    {i === active && <CornerDownLeft className="size-3.5 shrink-0" />}
                   </button>
                 </div>
               );
@@ -213,7 +235,7 @@ export function CommandPalette() {
               <div className="px-3 py-6 text-center text-sm text-muted-foreground">没有找到相关条目</div>
             )}
           </div>
-          <div className="flex items-center gap-4 border-t bg-muted/40 px-4 py-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-4 border-t-2 border-[var(--line)] bg-muted/50 px-4 py-2 font-display text-[11px] font-bold text-muted-foreground">
             <span>↑↓ 选择</span>
             <span>Enter 打开</span>
             <span>Esc 关闭</span>

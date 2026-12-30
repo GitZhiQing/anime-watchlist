@@ -31,9 +31,9 @@ export function useEpisodeActions(card: SubjectCard) {
       main.length > 0 &&
       main.every((e) => e.status === EpisodeStatus.Done || changed.has(e.id));
     if (!finished) return false;
-    toast.success(`「${titleOf(card)}」全部看完了`, {
+    toast.success(`《${titleOf(card)}》全部看完了`, {
       id: `finished-${card.id}`,
-      description: "要把它移到「看过」吗？",
+      description: "要把它标为看过吗？",
       duration: 8000,
       action: { label: "标为看过", onClick: () => void save(card, { type: CollectionType.Done }) },
     });

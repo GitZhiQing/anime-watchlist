@@ -44,7 +44,7 @@ export function useSetStatus() {
     if (prev?.type === type) return;
     // 立即生效、立即提示；同步失败时写引擎会回滚并单独提示重试
     void save(card, { type });
-    toast.success(`「${titleOf(card)}」→ ${statusLabel(type, card.type)}`, {
+    toast.success(`《${titleOf(card)}》 → ${statusLabel(type, card.type)}`, {
       id: `status-${card.id}`,
       action: prev
         ? { label: "撤销", onClick: () => void save(card, { type: prev.type }) }
@@ -78,14 +78,14 @@ export function StatusDropdown({
         <Button
           size={size}
           variant={interest ? "secondary" : "default"}
-          className={cn(interest && vis?.soft, interest && "hover:opacity-90", className)}
+          className={cn(interest && vis?.soft, className)}
         >
           <Icon className="size-4" />
           {interest ? statusLabel(interest.type, card.type) : "收藏"}
-          <ChevronDown className="size-3.5 opacity-60" />
+          <ChevronDown className="size-3.5 opacity-80" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-44">
+      <DropdownMenuContent align="start" className="w-60">
         <DropdownMenuLabel>标记为</DropdownMenuLabel>
         {STATUS_ORDER.map((t) => {
           const V = STATUS_VISUAL[t];
@@ -163,8 +163,10 @@ export function StatusPill({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-[11px] leading-4 font-medium whitespace-nowrap",
-        overlay ? "rounded-sm bg-card/95 px-1.5 py-[3px] text-card-foreground shadow-sm" : V.text,
+        "inline-flex items-center gap-1 text-[11px] leading-4 font-bold whitespace-nowrap",
+        overlay
+          ? "rounded-[3px] border-2 border-[var(--panel-line)] bg-card px-1.5 py-[2px] text-card-foreground shadow-[2px_2px_0_var(--hard-shadow)]"
+          : V.text,
         className,
       )}
     >

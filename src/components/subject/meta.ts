@@ -34,7 +34,7 @@ export const STATUS_VISUAL: Record<CollectionType, StatusVisual> = {
   [CollectionType.Doing]: {
     icon: Play,
     text: "text-st-doing",
-    soft: "bg-accent text-accent-foreground",
+    soft: "bg-primary text-primary-foreground",
     dot: "bg-st-doing",
   },
   [CollectionType.Done]: {

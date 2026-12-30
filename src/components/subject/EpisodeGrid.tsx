@@ -50,8 +50,10 @@ export function EpisodeGrid({
               type="button"
               onClick={() => setPage(i)}
               className={cn(
-                "h-6 rounded-md px-2 text-xs tabular-nums transition-colors",
-                i === page ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted",
+                "h-6 rounded-[4px] border-2 px-2 font-display text-xs font-bold tabular-nums transition-colors",
+                i === page
+                  ? "border-foreground bg-foreground text-background shadow-[2px_2px_0_var(--onair-pink)]"
+                  : "border-transparent text-muted-foreground hover:border-[var(--line-strong)] hover:bg-card hover:text-foreground",
               )}
             >
               {main[i * PAGE]?.sort}–{main[Math.min(main.length, (i + 1) * PAGE) - 1]?.sort}
@@ -104,15 +106,15 @@ function EpisodeChip({
           type="button"
           title={`${label} ${epTitle(ep)}`}
           className={cn(
-            "relative h-8 min-w-9 rounded-sm px-1.5 text-[12px] font-medium tabular-nums transition-colors",
+            "relative h-8 min-w-9 rounded-[5px] border-2 px-1.5 font-display text-[12px] font-extrabold tabular-nums transition-[background-color,border-color,transform,box-shadow]",
             done
-              ? "bg-accent text-accent-foreground ring-1 ring-primary/50 ring-inset hover:bg-primary hover:text-primary-foreground"
+              ? "border-[var(--btn-line)] bg-primary text-primary-foreground shadow-[2px_2px_0_var(--hard-shadow)] hover:bg-[var(--primary-hover)]"
               : aired
-                ? "bg-card text-foreground ring-1 ring-border ring-inset hover:ring-primary/60"
-                : "border border-dashed border-muted-foreground/30 text-muted-foreground/60 hover:border-muted-foreground/60",
-            ep.status === EpisodeStatus.Dropped && "line-through opacity-60",
-            isToday && "ring-2 ring-primary ring-offset-1 ring-offset-background",
-            open && "scale-105",
+                ? "border-[var(--line-strong)] bg-card text-foreground hover:border-primary hover:bg-accent"
+                : "border-dashed border-[var(--muted-foreground)]/55 text-muted-foreground hover:border-primary",
+            ep.status === EpisodeStatus.Dropped && "line-through",
+            isToday && "ring-2 ring-[var(--yellow)] ring-offset-2 ring-offset-background",
+            open && "-translate-y-0.5",
           )}
         >
           {label}
@@ -121,7 +123,7 @@ function EpisodeChip({
       <PopoverContent align="start" className="w-80 p-0">
         <div className="space-y-2 p-4">
           <div className="flex items-baseline gap-2">
-            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums">
+            <span className="rounded-[3px] border-[1.5px] border-[var(--btn-line)] bg-primary px-1.5 py-0.5 font-display text-xs font-extrabold text-primary-foreground tabular-nums">
               {main ? `第 ${label} 话` : label}
             </span>
             {isToday && <span className="text-xs font-medium text-primary">今日播出</span>}
@@ -149,7 +151,7 @@ function EpisodeChip({
             </p>
           )}
         </div>
-        <div className="flex items-center gap-1.5 border-t bg-muted/40 px-3 py-2.5">
+        <div className="flex items-center gap-1.5 border-t-2 border-[var(--line)] bg-muted/50 px-3 py-2.5">
           {!readOnly &&
             (done ? (
               <Button

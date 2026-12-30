@@ -22,7 +22,7 @@ function RootErrorFallback({ error }: { error: Error }) {
       <button
         type="button"
         onClick={() => location.reload()}
-        className="mt-1 rounded-md bg-primary px-4 py-1.5 text-xs text-primary-foreground hover:opacity-90"
+        className="mt-1 rounded-[5px] border-2 border-[var(--btn-line)] bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground hover:bg-[var(--primary-hover)]"
       >
         重新加载
       </button>

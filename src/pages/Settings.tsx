@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader, PageScroll, Segmented } from "@/components/page";
+import { ExternalLinkButton } from "@/components/ExternalLinkButton";
+import { OnAirMark } from "@/components/layout/OnAirMark";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { useOAuthFlow, type OAuthMode } from "@/hooks/useOAuthFlow";
 import { REDIRECT_URI } from "@/lib/bgm";
@@ -69,7 +71,7 @@ export function SettingsPage() {
                 e.preventDefault();
                 document.getElementById(`set-${s.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
-              className="block rounded-md px-3 py-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="block rounded-[4px] border-2 border-transparent px-3 py-1.5 font-semibold text-muted-foreground hover:border-[var(--line-strong)] hover:bg-card hover:text-foreground"
             >
               {s.label}
             </a>
@@ -100,8 +102,8 @@ function Block({
 }) {
   return (
     <section id={`set-${id}`} className="scroll-mt-6">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      {desc && <p className="mt-1 text-sm text-muted-foreground">{desc}</p>}
+      <h2 className="section-title text-[15px] font-extrabold">{title}</h2>
+      {desc && <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{desc}</p>}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -109,7 +111,7 @@ function Block({
 
 function Row({ label, desc, children }: { label: string; desc?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-6 border-b py-3.5 last:border-b-0">
+    <div className="flex items-center justify-between gap-6 border-b border-dashed py-3.5 last:border-b-0">
       <div className="min-w-0">
         <div className="text-sm font-medium">{label}</div>
         {desc && <div className="mt-0.5 text-xs text-muted-foreground">{desc}</div>}
@@ -127,36 +129,38 @@ function AccountSection() {
   if (user) {
     return (
       <Block id="account" title="账号">
-        <div className="flex items-center gap-4 rounded-xl border bg-card p-5">
+        <div className="onair-panel flex items-center gap-4 p-5">
           <img
             src={resolveCoverSrc(user.avatar.large)}
             alt=""
             className="size-16 rounded-full bg-muted object-cover"
           />
           <div className="min-w-0 flex-1">
-            <div className="text-lg font-semibold">{user.nickname}</div>
+            <div className="flex items-center gap-1">
+              <div className="min-w-0 truncate text-lg font-extrabold">{user.nickname}</div>
+              <ExternalLinkButton
+                url={`https://bgm.tv/user/${user.username}`}
+                label="在 Bangumi 打开"
+                size="icon-xs"
+                className="h-[1.75rem] w-[1.75rem]"
+              />
+            </div>
             <div className="text-sm text-muted-foreground">@{user.username}</div>
             {user.sign && <div className="mt-1 line-clamp-2 text-sm text-muted-foreground">{user.sign}</div>}
           </div>
-          <div className="flex flex-col gap-2">
-            <Button variant="outline" size="sm" onClick={() => void openUrl(`https://bgm.tv/user/${user.username}`)}>
-              <ExternalLink className="size-3.5" />
-              Bangumi 主页
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={async () => {
-                await clearAuth();
-                setUser(null);
-                for (const k of ["library", "watching", "eps", "home"]) qc.removeQueries({ queryKey: [k] });
-                toast("已退出登录");
-              }}
-            >
-              <LogOut className="size-3.5" />
-              退出登录
-            </Button>
-          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={async () => {
+              await clearAuth();
+              setUser(null);
+              for (const k of ["library", "watching", "eps", "home"]) qc.removeQueries({ queryKey: [k] });
+              toast("已退出登录");
+            }}
+          >
+            <LogOut className="size-3.5" />
+            退出登录
+          </Button>
         </div>
       </Block>
     );
@@ -178,22 +182,37 @@ function AccountSection() {
   );
 }
 
-function Step({ n, title, done, children }: { n: number; title: string; done?: boolean; children: React.ReactNode }) {
+function Step({
+  n,
+  title,
+  done,
+  action,
+  children,
+}: {
+  n: number;
+  title: string;
+  done?: boolean;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="relative flex gap-4 pb-6 last:pb-0">
       <div className="flex flex-col items-center">
         <span
           className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-            done ? "bg-st-done text-white dark:text-background" : "bg-primary text-primary-foreground",
+            "flex size-7 shrink-0 items-center justify-center rounded-[4px] border-2 border-[var(--btn-line)] font-display text-xs font-black shadow-[2px_2px_0_var(--btn-shadow)]",
+            done ? "bg-st-done text-white" : "bg-primary text-primary-foreground",
           )}
         >
           {done ? <Check className="size-4" /> : n}
         </span>
-        <span className="mt-1 w-px flex-1 bg-border" />
+        <span className="mt-1 w-[2px] flex-1 bg-[var(--line-strong)]" />
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
-        <div className="text-sm font-semibold">{title}</div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-sm font-semibold">{title}</div>
+          {action}
+        </div>
         <div className="mt-2 text-sm text-muted-foreground">{children}</div>
       </div>
     </div>
@@ -241,16 +260,25 @@ function LoginWizard() {
   }
 
   return (
-    <div className="rounded-xl border bg-card p-5">
-      <Step n={1} title="在 Bangumi 创建一个应用（约 1 分钟）" done={credsOk}>
+    <div className="onair-panel p-5">
+      <Step
+        n={1}
+        title="在 Bangumi 创建一个应用（约 1 分钟）"
+        done={credsOk}
+        action={
+          <ExternalLinkButton
+            url="https://bgm.tv/dev/app"
+            label="打开 Bangumi 开发者平台"
+            size="icon-xs"
+            className="size-5"
+          />
+        }
+      >
         <p>
-          打开开发者平台 → 「创建新应用」，名称随意（如「个人追番」），其余保持默认——默认模式下
-          <strong className="font-medium text-foreground">无需登记回调地址</strong>。
+          打开开发者平台，点击 <strong className="font-semibold text-foreground">创建新应用</strong>，名称随意（比如
+          <span className="font-semibold text-foreground">个人追番</span>），其余保持默认——默认模式下
+          <strong className="font-semibold text-foreground">无需登记回调地址</strong>。
         </p>
-        <Button variant="outline" size="sm" className="mt-2.5" onClick={() => void openUrl("https://bgm.tv/dev/app")}>
-          <ExternalLink className="size-3.5" />
-          打开 Bangumi 开发者平台
-        </Button>
       </Step>
       <Step n={2} title="填入 App ID 与 App Secret" done={credsOk}>
         <div className="grid grid-cols-2 gap-3">
@@ -269,7 +297,9 @@ function LoginWizard() {
           <div className="flex items-center gap-2">
             <Button disabled className="flex-1">
               <Loader2 className="size-4 animate-spin" />
-              请在浏览器中点「允许」… {phase.remaining}s
+              <span>
+                请在浏览器中点击 <strong className="font-bold">允许</strong>… {phase.remaining}s
+              </span>
             </Button>
             <Button variant="outline" onClick={cancel}>取消</Button>
           </div>
@@ -318,7 +348,7 @@ function LoginWizard() {
           高级选项
         </button>
         {advanced && (
-          <div className="mt-3 space-y-3 rounded-lg bg-muted/50 p-3 text-xs">
+          <div className="mt-3 space-y-3 rounded-[5px] border-2 border-[var(--line)] bg-muted/60 p-3 text-xs">
             <div className="flex items-center justify-between gap-3">
               <span>授权方式：自动（推荐）接收回调；手动需自己粘贴授权码</span>
               <Segmented
@@ -374,7 +404,7 @@ function PrefsSection() {
   const [prefs, setPrefs] = usePrefs();
   return (
     <Block id="prefs" title="偏好">
-      <div className="rounded-xl border bg-card px-5">
+      <div className="onair-panel px-5">
         <Row label="外观">
           <Segmented
             size="sm"
@@ -462,7 +492,7 @@ function ProxySection() {
       title="网络代理"
       desc="访问 Bangumi 不稳定时，可让所有请求（含封面图片）经代理转发。留空保存即关闭。"
     >
-      <div className="space-y-3 rounded-xl border bg-card p-5">
+      <div className="onair-panel space-y-3 p-5">
         <div className="space-y-1.5">
           <Label htmlFor="purl" className="text-xs">代理地址</Label>
           <Input id="purl" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080" spellCheck={false} />
@@ -578,7 +608,7 @@ function DataSection() {
       const r = await runRestore(preview.plan, mode, (done, total) => setProgress({ done, total }));
       setPreview(null);
       const notes = [
-        r.failed.length ? `${r.failed.length} 条失败（可用「覆盖」模式重跑补齐）` : null,
+        r.failed.length ? `${r.failed.length} 条失败（可切换到覆盖模式重跑补齐）` : null,
         r.tagsDropped ? `${r.tagsDropped} 条的个人标签未恢复` : null,
       ].filter(Boolean);
       toast.success(`恢复完成：新增 ${r.added} 条${mode === "overwrite" ? `、覆盖 ${r.patched} 条` : ""}`, {
@@ -600,7 +630,7 @@ function DataSection() {
       title="数据备份与恢复"
       desc="把全部收藏（状态、评分、进度、短评、标签、可见性）导出为带时间戳的 JSON 文件，每次生成新文件不覆盖。"
     >
-      <div className="rounded-xl border bg-card px-5">
+      <div className="onair-panel px-5">
         <Row label="备份目录" desc={dir || "首次备份时选择"}>
           <div className="flex gap-1.5">
             <Button
@@ -690,8 +720,8 @@ function DataSection() {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg bg-muted px-2 py-2.5">
-      <div className="text-xl font-bold tabular-nums">{value}</div>
+    <div className="rounded-[4px] border-2 border-[var(--line)] bg-muted px-2 py-2.5">
+      <div className="font-display text-xl font-black tabular-nums">{value}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
     </div>
   );
@@ -711,11 +741,11 @@ const SHORTCUTS: [string, string][] = [
 function AboutSection() {
   return (
     <Block id="about" title="关于">
-      <div className="rounded-xl border bg-card p-5">
+      <div className="onair-panel p-5">
         <div className="flex items-center gap-3">
-          <img src="/logo.svg" alt="" className="size-14" />
+          <OnAirMark className="size-14" />
           <div>
-            <div className="font-semibold">追番计划</div>
+            <div className="font-display text-[16px] font-extrabold">追番计划</div>
             <div className="text-xs text-muted-foreground">v{import.meta.env.VITE_APP_VERSION} · 基于 Bangumi API 的追番桌面应用</div>
           </div>
         </div>
@@ -723,7 +753,9 @@ function AboutSection() {
           {SHORTCUTS.map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">{v}</span>
-              <kbd className="rounded border bg-muted px-1.5 py-0.5 font-sans text-[11px]">{k}</kbd>
+              <kbd className="rounded-[3px] border-2 border-[var(--line)] bg-card px-1.5 py-0.5 font-display text-[11px] font-bold shadow-[1.5px_1.5px_0_var(--hard-shadow)]">
+                {k}
+              </kbd>
             </div>
           ))}
         </div>

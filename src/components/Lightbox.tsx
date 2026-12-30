@@ -47,14 +47,14 @@ export function LightboxHost() {
               src={state.src}
               alt={state.alt}
               onClick={(e) => e.stopPropagation()}
-              className="max-h-full max-w-full cursor-default rounded-lg object-contain shadow-2xl"
+              className="max-h-full max-w-full cursor-default rounded-[8px] border-2 border-[var(--paper)] object-contain shadow-[8px_8px_0_var(--onair-pink)]"
             />
           )}
           <button
             type="button"
             onClick={close}
             aria-label="关闭"
-            className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+            className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-[4px] border-2 border-white/30 bg-black/50 text-white backdrop-blur hover:bg-[var(--onair-pink)] hover:text-[#16050c]"
           >
             <X className="size-5" />
           </button>

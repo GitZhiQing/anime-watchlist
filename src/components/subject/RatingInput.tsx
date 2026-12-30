@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { Sparkle, Star, X } from "lucide-react";
+import { Sparkle, Star } from "lucide-react";
 import { RATING_LABELS } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
@@ -87,20 +87,19 @@ export function RatingInput({
               onChange(score);
               celebrate(e.currentTarget);
             }}
-            className="relative grid h-[34px] w-[26px] place-items-center rounded-md"
+            className="relative grid h-[34px] w-[26px] place-items-center rounded-[4px] hover:bg-accent/60"
           >
             <Star
               aria-hidden
               className={cn(
                 "pointer-events-none fill-transparent transition-[color,fill,scale] duration-100",
                 size === "sm" ? "size-[17px]" : "size-[20px]",
-                score <= shown ? "fill-current text-star" : "text-muted-foreground/65",
+                score <= shown
+                  ? "fill-current text-star drop-shadow-[1.5px_1.5px_0_var(--hard-shadow)]"
+                  : "text-muted-foreground/80",
                 (hover || cursor) === score && "motion-safe:scale-110",
               )}
             />
-            {value === score && (
-              <span aria-hidden className="absolute bottom-0.5 h-[2px] w-2.5 bg-primary" />
-            )}
             {score >= 9 && (
               <span aria-hidden className="pointer-events-none absolute inset-0 text-spark">
                 <Sparkle className="absolute -top-1 -right-0.5 size-[10px] fill-current opacity-0" />
@@ -114,24 +113,11 @@ export function RatingInput({
         <span className="inline-flex w-[90px] items-baseline gap-1.5 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
           {shown ? (
             <>
-              <span className="font-medium text-foreground"><b className="text-[17px] font-semibold">{shown}</b> 分</span>
+              <span className="font-bold text-foreground"><b className="font-display text-[17px] font-extrabold">{shown}</b> 分</span>
               {RATING_LABELS[shown]}
             </>
           ) : disabled ? "未评分" : "点星评分"}
         </span>
-        <button
-          type="button"
-          title="清除评分"
-          aria-label="清除评分"
-          disabled={!value || disabled}
-          onClick={() => {
-            group.current?.querySelector("button")?.focus({ preventScroll: true });
-            onChange(0);
-          }}
-          className="grid size-[26px] place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:invisible"
-        >
-          <X aria-hidden className="size-4" />
-        </button>
       </div>
     </div>
   );

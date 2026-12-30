@@ -76,7 +76,7 @@ export function DiscoverPage({
             if (!e.target.value) setSearch(null);
           }}
           placeholder="搜索动画、书籍、游戏、音乐、三次元…（回车搜索）"
-          className="h-12 w-full rounded-md border border-input bg-card pr-12 pl-11 text-[14px] transition-colors placeholder:text-muted-foreground hover:border-primary/45"
+          className="h-12 w-full rounded-[6px] border-2 border-[var(--line-strong)] bg-card pr-12 pl-11 text-[14px] font-medium shadow-[3px_3px_0_var(--hard-shadow)] transition-colors placeholder:text-muted-foreground hover:border-primary"
         />
         {input && (
           <button
@@ -87,7 +87,7 @@ export function DiscoverPage({
               setSearch(null);
               inputRef.current?.focus();
             }}
-            className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+            className="absolute top-1/2 right-3 flex size-7 -translate-y-1/2 items-center justify-center rounded-[4px] text-muted-foreground hover:bg-accent hover:text-accent-foreground"
           >
             <X className="size-4" />
           </button>
@@ -98,7 +98,7 @@ export function DiscoverPage({
         <SearchResults params={search} onChange={setSearch} />
       ) : (
         <>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--panel-line)]">
             <Segmented
               appearance="line"
               ariaLabel="浏览"
@@ -159,8 +159,10 @@ function RankBadge({ n, hot }: { n: number; hot?: boolean }) {
   return (
     <span
       className={
-        "flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-[11px] font-semibold tabular-nums shadow-sm " +
-        (hot && n <= 3 ? "bg-primary text-primary-foreground" : "bg-black/65 text-white backdrop-blur-sm")
+        "flex h-5 min-w-5 items-center justify-center rounded-[3px] border-2 px-1 font-display text-[11px] font-black tabular-nums shadow-[2px_2px_0_var(--hard-shadow)] " +
+        (hot && n <= 3
+          ? "border-[var(--btn-line)] bg-primary text-primary-foreground"
+          : "border-[var(--line-strong)] bg-card text-foreground")
       }
     >
       {n}
@@ -332,7 +334,7 @@ function SearchResults({
       </div>
 
       {showFilters && (
-        <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-card px-4 py-3 text-sm">
+        <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[6px] border-2 border-[var(--panel-line)] bg-card px-4 py-3 text-sm shadow-[3px_3px_0_var(--hard-shadow)]">
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground">年份</span>
             <YearInput value={params.yearFrom} placeholder="不限" onChange={(v) => onChange({ ...params, yearFrom: v })} />
@@ -417,7 +419,7 @@ function YearInput({
       onChange={(e) => setText(e.target.value.replace(/\D/g, ""))}
       onBlur={commit}
       onKeyDown={(e) => e.key === "Enter" && commit()}
-      className="h-7 w-16 rounded-md border bg-background px-2 text-center text-sm tabular-nums"
+      className="h-7 w-16 rounded-[4px] border-2 border-[var(--input)] bg-background px-2 text-center font-display text-sm font-bold tabular-nums"
     />
   );
 }

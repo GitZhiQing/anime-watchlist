@@ -142,7 +142,7 @@ export default function App() {
 
   return (
     <LibraryProvider>
-      <div className="flex h-screen w-screen overflow-hidden bg-background text-foreground">
+      <div className="onair-canvas flex h-screen w-screen overflow-hidden text-foreground">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <TitleBar />

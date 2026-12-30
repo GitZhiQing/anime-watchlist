@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
@@ -18,8 +18,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { EmptyState, ErrorState, LoadMore, Spinner } from "@/components/page";
+import { ExternalLinkButton } from "@/components/ExternalLinkButton";
 import { openLightbox } from "@/components/Lightbox";
 import { Cover } from "@/components/subject/Cover";
 import { EpisodeGrid } from "@/components/subject/EpisodeGrid";
@@ -114,7 +114,7 @@ function Loaded({ home, entryUid, tab, setTab }: {
   return (
     <>
       <Hero s={s} interest={interest} eps={eps} />
-      <div className="sticky top-0 z-20 border-b bg-background/90 backdrop-blur-md">
+      <div className="sticky top-0 z-20 border-b-2 border-[var(--panel-line)] bg-background/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1180px] gap-1 px-8" role="tablist">
           {tabs
             .filter((t) => t.show)
@@ -126,13 +126,24 @@ function Loaded({ home, entryUid, tab, setTab }: {
                 aria-selected={current === t.key}
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "relative px-3 py-3 text-[13.5px] font-medium transition-colors",
+                  "relative px-3.5 py-3 font-display text-[13.5px] font-bold transition-colors",
                   current === t.key ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {t.label}
-                {t.count != null && <span className="ml-1 text-xs text-muted-foreground tabular-nums">{t.count}</span>}
-                {current === t.key && <span className="absolute inset-x-3 -bottom-px h-[2px] bg-primary" />}
+                {t.count != null && (
+                  <span
+                    className={cn(
+                      "ml-1.5 rounded-[2px] border-[1.5px] px-1.5 py-0.5 font-display text-[10.5px] font-bold tabular-nums",
+                      current === t.key
+                        ? "border-primary text-accent-foreground"
+                        : "border-[var(--line)] text-muted-foreground",
+                    )}
+                  >
+                    {t.count}
+                  </span>
+                )}
+                {current === t.key && <span className="absolute inset-x-2 -bottom-[2px] h-[4px] bg-primary" />}
               </button>
             ))}
         </div>
@@ -167,13 +178,13 @@ function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | nul
   ].filter(Boolean);
 
   return (
-    <div className="relative overflow-hidden">
+    <div className="relative overflow-hidden border-b-2 border-[var(--panel-line)]">
       <div className="absolute inset-0">
         <Cover images={s.images} width={400} alt="" className="size-full bg-transparent" imgClassName="scale-125 blur-3xl opacity-40 dark:opacity-30" />
-        <div className="absolute inset-0 bg-gradient-to-b from-background/40 via-background/75 to-background" />
+        <div className="subject-hero-scrim absolute inset-0" />
       </div>
-      <div className="relative mx-auto flex max-w-[1180px] gap-8 px-8 pt-8 pb-8">
-        <div className="relative shrink-0">
+      <div className="relative mx-auto flex max-w-[1180px] gap-8 px-8 pt-7 pb-7">
+        <div className="relative shrink-0 -rotate-[1.2deg]">
           <button type="button" onClick={() => !blurred && openLightbox(s.images, title)} aria-label="查看大图">
             <Cover
               images={s.images}
@@ -181,7 +192,7 @@ function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | nul
               alt={title}
               blur={blurred}
               fallbackIcon={TypeIcon}
-              className="aspect-[5/7] w-[200px] rounded-md shadow-poster ring-1 ring-border"
+              className="aspect-[5/7] w-[200px] rounded-[6px] border-[3px] border-foreground shadow-[7px_7px_0_var(--onair-pink)]"
             />
           </button>
           {blurred && (
@@ -193,41 +204,29 @@ function Hero({ s, interest, eps }: { s: SubjectDetail; interest: Interest | nul
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1 rounded-md bg-foreground/10 px-1.5 py-0.5 font-medium text-foreground/80">
+            <span className="inline-flex items-center gap-1 rounded-[3px] border-2 border-[var(--line-strong)] bg-card px-1.5 py-0.5 font-bold text-foreground">
               <TypeIcon className="size-3" />
               {SUBJECT_LABELS[s.type]}
             </span>
             {meta.map((m, i) => (
               <span key={i}>{m}</span>
             ))}
-            {s.nsfw && <span className="rounded bg-destructive/15 px-1.5 py-0.5 font-medium text-destructive">R18</span>}
+            {s.nsfw && <span className="rounded-[3px] border border-destructive bg-destructive/15 px-1.5 py-0.5 font-bold text-destructive">R18</span>}
           </div>
           <div className="mt-2 flex items-start gap-1.5">
-            <h1 className="selectable min-w-0 text-[27px] leading-tight font-semibold [overflow-wrap:anywhere]">{title}</h1>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="在 Bangumi 打开"
-                  onClick={() => void openUrl(bgmSubjectUrl(s.id)).catch(() => toast.error("打开浏览器失败"))}
-                  className="mt-px size-[32px] text-muted-foreground hover:bg-primary/10 hover:text-primary focus-visible:text-primary"
-                >
-                  <ExternalLink className="size-[17px]" aria-hidden />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>在 Bangumi 打开</TooltipContent>
-            </Tooltip>
+            <h1 className="selectable min-w-0 font-display text-[31px] leading-tight font-black tracking-tight [overflow-wrap:anywhere]">{title}</h1>
+            <ExternalLinkButton url={bgmSubjectUrl(s.id)} label="在 Bangumi 打开" className="h-[38px] w-[36px]" />
           </div>
           {sub && <div className="selectable mt-1 text-sm text-muted-foreground">{sub}</div>}
 
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
             {s.score ? (
               <div className="flex items-center gap-3">
-                <span className="text-[34px] leading-none font-bold tabular-nums">{s.score.toFixed(1)}</span>
+                <span className="inline-block -rotate-2 border-2 border-[var(--btn-line)] bg-primary px-2.5 pt-0.5 pb-1 font-display text-[36px] leading-none font-black text-primary-foreground shadow-[3px_3px_0_var(--btn-shadow)] tabular-nums">
+                  {s.score.toFixed(1)}
+                </span>
                 <div className="text-xs leading-relaxed text-muted-foreground">
-                  <div className="font-medium text-foreground/80">{RATING_LABELS[Math.round(s.score)]}</div>
+                  <div className="font-bold text-foreground">{RATING_LABELS[Math.round(s.score)]}</div>
                   <div>
                     {s.rank ? `#${s.rank} · ` : ""}
                     {compactNumber(s.votes)} 人评分
@@ -279,7 +278,7 @@ function RatingSpark({ counts }: { counts: number[] }) {
   return (
     <div className="flex h-8 items-end gap-[2px]" title="评分分布 1→10" aria-hidden>
       {counts.map((c, i) => (
-        <span key={i} className="w-1.5 rounded-sm bg-star/70" style={{ height: `${Math.max(2, (c / max) * 32)}px` }} />
+        <span key={i} className="w-1.5 bg-star" style={{ height: `${Math.max(2, (c / max) * 32)}px` }} />
       ))}
     </div>
   );
@@ -317,20 +316,150 @@ function MyRating({ s, interest }: { s: SubjectDetail; interest: Interest | null
 
 function HeroProgress({ s, eps }: { s: SubjectDetail; eps: Ep[] }) {
   const p = computeProgress(eps, s.eps);
-  const { watch } = useEpisodeActions(s);
+  const main = useMemo(() => mainEpisodes(eps), [eps]);
+  const { watch, watchUpTo } = useEpisodeActions(s);
   const syncing = useSyncing(s.id);
+  const [hover, setHover] = useState<number | null>(null);
+  const today = dayKey();
+
+  const hoverEp = hover != null ? main[hover] : undefined;
+  const hoverDone = hoverEp?.status === EpisodeStatus.Done;
+  const hoverAired = hoverEp ? isAired(hoverEp, today) : false;
+  const hoverState = !hoverEp
+    ? ""
+    : hoverDone
+      ? "看过"
+      : hoverEp.airdate === today
+        ? "今日播出"
+        : hoverAired
+          ? "已播出"
+          : "未播出";
+
+  const tipStyle: CSSProperties | undefined =
+    hover == null || main.length === 0
+      ? undefined
+      : hover === 0
+        ? { left: 0, bottom: "calc(100% + 2px)", transform: "translateX(0)" }
+        : hover === main.length - 1
+          ? { left: "100%", bottom: "calc(100% + 2px)", transform: "translateX(-100%)" }
+          : {
+              left: `${((hover + 0.5) / main.length) * 100}%`,
+              bottom: "calc(100% + 2px)",
+              transform: "translateX(-50%)",
+            };
+
+  const total = Math.max(p.total, 1);
+  const airedWidth = `${Math.min(100, (Math.max(p.aired, p.watched) / total) * 100)}%`;
+  const watchedWidth = `${Math.min(100, (p.watched / total) * 100)}%`;
+
+  /** 指针横坐标 → 进度条上的主篇集数下标（按等宽分段近似） */
+  function pickIndex(clientX: number, rect: DOMRect) {
+    if (rect.width <= 0) return 0;
+    const x = Math.min(Math.max(clientX - rect.left, 0), rect.width - 0.01);
+    return Math.min(main.length - 1, Math.floor((x / rect.width) * main.length));
+  }
+
   return (
     <div className="mt-5 flex max-w-xl items-center gap-4">
-      <div className="flex-1">
-        <div className="mb-1.5 flex justify-between text-xs text-muted-foreground">
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex justify-between gap-3 text-xs text-muted-foreground">
           <span>
             看到 <span className="font-semibold text-foreground tabular-nums">{p.watched}</span> / {p.total || "?"} 话
           </span>
           {p.next && !p.nextAired && p.nextAirdate && <span>下一话 {relativeDay(p.nextAirdate)}</span>}
           {p.behind > 1 && <span className="text-st-hold">落后 {p.behind} 话</span>}
-          {syncing && <span className="text-muted-foreground/70">同步中…</span>}
+          {syncing && <span className="text-muted-foreground">同步中…</span>}
         </div>
-        <ProgressBar watched={p.watched} aired={p.aired} total={p.total} />
+        {main.length > 0 ? (
+          <div className="relative">
+            <button
+              type="button"
+              aria-label={`观看进度 ${p.watched}/${main.length} 话；鼠标悬停查看每话信息，点击标记看到这里`}
+              className="block w-full px-0 py-1.5 text-left"
+              onPointerMove={(e) => {
+                const idx = pickIndex(e.clientX, e.currentTarget.getBoundingClientRect());
+                setHover((prev) => (prev === idx ? prev : idx));
+              }}
+              onPointerLeave={() => setHover(null)}
+              onBlur={() => setHover(null)}
+              onClick={(e) => {
+                const idx =
+                  hover ??
+                  (e.detail === 0
+                    ? p.next
+                      ? main.findIndex((x) => x.id === p.next!.id)
+                      : 0
+                    : pickIndex(e.clientX, e.currentTarget.getBoundingClientRect()));
+                const ep = main[Math.max(0, idx)];
+                if (!ep || ep.status === EpisodeStatus.Done) return;
+                watchUpTo(ep, eps);
+              }}
+            >
+              <span
+                aria-hidden
+                className="seg-bar relative block h-[7px] overflow-hidden"
+                style={{ "--seg": main.length } as CSSProperties}
+              >
+                <span
+                  className="absolute inset-y-0 left-0 block bg-[var(--bar-aired)]"
+                  style={{ width: airedWidth }}
+                />
+                <span
+                  className="absolute inset-y-0 left-0 block bg-[var(--bar-fill)] transition-[width] duration-300"
+                  style={{ width: watchedWidth }}
+                />
+              </span>
+            </button>
+            {hoverEp && (
+              <div
+                role="tooltip"
+                style={tipStyle}
+                className="pointer-events-none absolute z-30 w-[248px] max-w-[80vw] animate-in rounded-[5px] border-2 border-[var(--panel-line)] bg-popover p-2.5 text-left text-popover-foreground shadow-[4px_4px_0_var(--hard-shadow)] fade-in-0 zoom-in-95"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="shrink-0 rounded-[2px] border-[1.5px] border-[var(--btn-line)] bg-primary px-1.5 py-0.5 font-display text-[10.5px] leading-none font-extrabold text-primary-foreground">
+                    第 {epCode(hoverEp)} 话
+                  </span>
+                  <span
+                    className={cn(
+                      "text-[11px] font-bold",
+                      hoverDone
+                        ? "text-st-done"
+                        : hoverAired
+                          ? "text-accent-foreground"
+                          : "text-muted-foreground",
+                    )}
+                  >
+                    {hoverState}
+                  </span>
+                  <span className="ml-auto shrink-0 font-display text-[10.5px] font-bold text-muted-foreground">
+                    {hoverEp.airdate ?? "未定档"}
+                  </span>
+                </div>
+                <div className="mt-1.5 line-clamp-2 text-[12.5px] leading-snug font-extrabold">
+                  {epTitle(hoverEp) || "（暂无标题）"}
+                </div>
+                {hoverEp.name && hoverEp.nameCn && hoverEp.name !== hoverEp.nameCn && (
+                  <div className="mt-0.5 truncate text-[11px] text-muted-foreground">{hoverEp.name}</div>
+                )}
+                <div className="mt-2 flex items-center gap-2 border-t border-dashed border-[var(--line)] pt-1.5 text-[11px] font-semibold text-muted-foreground">
+                  {hoverEp.duration && <span>时长 {hoverEp.duration}</span>}
+                  {hoverEp.comments > 0 && <span>{hoverEp.comments} 条讨论</span>}
+                  <span
+                    className={cn(
+                      "ml-auto shrink-0 font-bold",
+                      hoverDone ? "text-st-done" : "text-accent-foreground",
+                    )}
+                  >
+                    {hoverDone ? "已看过" : hoverAired ? "点击看完此话" : "点击提前标记"}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <ProgressBar watched={p.watched} aired={p.aired} total={p.total} />
+        )}
       </div>
       {p.next && (
         <Button size="sm" variant={p.nextAired ? "default" : "outline"} onClick={() => watch(p.next!, eps)}>
@@ -344,7 +473,7 @@ function HeroProgress({ s, eps }: { s: SubjectDetail; eps: Ep[] }) {
 function HeroSkeleton() {
   return (
     <div className="mx-auto flex max-w-[1180px] gap-8 px-8 pt-8">
-      <div className="aspect-[5/7] w-[200px] animate-pulse rounded-md bg-muted" />
+      <div className="aspect-[5/7] w-[200px] animate-pulse rounded-[6px] border-2 border-[var(--line)] bg-muted" />
       <div className="flex-1 space-y-3 pt-2">
         <div className="h-4 w-40 animate-pulse rounded bg-muted" />
         <div className="h-8 w-2/3 animate-pulse rounded bg-muted" />
@@ -370,8 +499,6 @@ function Overview({
 }) {
   const s = home.subject;
   const [prefs] = usePrefs();
-  const [allInfo, setAllInfo] = useState(false);
-  const info = allInfo ? s.infobox : s.infobox.slice(0, 12);
   const { user } = useAuthUser();
   return (
     <div className="space-y-12">
@@ -402,31 +529,26 @@ function Overview({
             </div>
           )}
         </div>
-        <aside className="space-y-8">
+        <aside className="space-y-6">
           {s.infobox.length > 0 && (
-            <div>
+            <div className="onair-panel p-4">
               <SectionTitle>资料</SectionTitle>
-              <dl className="selectable space-y-2 text-[13px]">
-                {info.map((r, i) => (
+              <dl className="data-scroll selectable -mr-4 max-h-[360px] space-y-2 overflow-y-auto overscroll-contain pr-2.5 text-[13px]">
+                {s.infobox.map((r, i) => (
                   <div key={`${r.key}-${i}`} className="grid grid-cols-[76px_minmax(0,1fr)] gap-3">
                     <dt className="text-muted-foreground">{r.key}</dt>
                     <dd className="break-words">{r.value}</dd>
                   </div>
                 ))}
               </dl>
-              {s.infobox.length > 12 && (
-                <button type="button" onClick={() => setAllInfo((v) => !v)} className="mt-2 text-xs text-muted-foreground hover:text-foreground">
-                  {allInfo ? "收起" : `展开全部 ${s.infobox.length} 项`}
-                </button>
-              )}
             </div>
           )}
           {s.tagList.length > 0 && (
-            <div>
+            <div className="onair-panel p-4">
               <SectionTitle>大家的标签</SectionTitle>
               <div className="flex flex-wrap gap-1.5">
                 {s.tagList.slice(0, 24).map((t) => (
-                  <span key={t.name} className="rounded-md bg-muted px-2 py-0.5 text-xs">
+                  <span key={t.name} className="rounded-[3px] border border-[var(--line)] bg-muted px-2 py-0.5 text-xs font-semibold">
                     {t.name}
                     <span className="ml-1 text-muted-foreground tabular-nums">{t.count}</span>
                   </span>
@@ -473,8 +595,8 @@ function Overview({
 
 function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between">
-      <h3 className="text-[15px] font-semibold">{children}</h3>
+    <div className="mb-3.5 flex items-center justify-between gap-3">
+      <h3 className="section-title text-[14px]">{children}</h3>
       {action}
     </div>
   );
@@ -482,7 +604,11 @@ function SectionTitle({ children, action }: { children: React.ReactNode; action?
 
 function TabLink({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center text-xs text-muted-foreground hover:text-foreground">
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-0.5 text-xs font-bold text-accent-foreground underline-offset-2 hover:underline"
+    >
       {children}
       <ChevronRight className="size-3.5" />
     </button>
@@ -491,11 +617,19 @@ function TabLink({ onClick, children }: { onClick: () => void; children: React.R
 
 function EpisodeLegend() {
   return (
-    <div className="mt-3 flex gap-4 text-[11px] text-muted-foreground">
-      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-accent ring-1 ring-primary/50" />看过</span>
-      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-xs bg-card ring-1 ring-border" />已播出</span>
-      <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-sm border border-dashed border-muted-foreground/40" />未播出</span>
-      <span>点格子标记 · 「看到这里」批量</span>
+    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-muted-foreground">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-[2px] border border-[var(--btn-line)] bg-primary" />看过
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-[2px] border border-[var(--line-strong)] bg-card" />已播出
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-[2px] border border-dashed border-muted-foreground/50" />未播出
+      </span>
+      <span>
+        点格子标记 · <span className="font-semibold text-foreground/80">看到这里</span> 可批量
+      </span>
     </div>
   );
 }
@@ -511,10 +645,10 @@ function MyNotes({ s, interest }: { s: SubjectDetail; interest: Interest }) {
   const isBook = s.type === SubjectType.Book;
 
   return (
-    <div className="rounded-xl border bg-card p-4">
+    <div className="rounded-[6px] border-2 border-[var(--panel-line)] bg-card p-4 shadow-[4px_4px_0_var(--hard-shadow)]">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-[15px] font-semibold">我的收藏</h3>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <h3 className="section-title text-[14px]">我的收藏</h3>
+        <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
           <Lock className="size-3.5" />
           仅自己可见
           <Switch checked={interest.private} onCheckedChange={(v) => void save(s, { private: v })} />
@@ -530,7 +664,7 @@ function MyNotes({ s, interest }: { s: SubjectDetail; interest: Interest }) {
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         placeholder="写点短评…（会显示在 Bangumi 的吐槽箱）"
-        className="min-h-20 resize-none bg-background text-sm"
+        className="min-h-20 resize-none bg-background text-sm shadow-none"
         maxLength={380}
       />
       <div className="mt-2 flex items-center gap-2">
@@ -538,7 +672,7 @@ function MyNotes({ s, interest }: { s: SubjectDetail; interest: Interest }) {
           value={tags}
           onChange={(e) => setTags(e.target.value)}
           placeholder="我的标签，空格分隔"
-          className="h-8 flex-1 rounded-md border bg-background px-2.5 text-[13px]"
+          className="h-8 flex-1 rounded-[5px] border-2 border-[var(--input)] bg-background px-2.5 text-[13px]"
         />
         <Button
           size="sm"
@@ -603,7 +737,7 @@ function EpisodesTab({ s, eps, loading }: { s: SubjectDetail; eps: Ep[]; loading
     const done = e.status === EpisodeStatus.Done;
     const aired = isAired(e, today);
     return (
-      <div key={e.id} className={cn("border-b last:border-b-0", !aired && "opacity-60")}>
+      <div key={e.id} className={cn("border-b border-dashed last:border-b-0", !aired && "text-muted-foreground")}>
         <div className="flex items-center gap-3 px-4 py-2.5">
           {user ? (
             <button
@@ -611,16 +745,18 @@ function EpisodesTab({ s, eps, loading }: { s: SubjectDetail; eps: Ep[]; loading
               onClick={() => void (done ? unwatch(e) : watch(e, eps))}
               aria-label={done ? "撤销看过" : "标记看过"}
               className={cn(
-                "flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors",
-                done ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40 hover:border-primary",
+                "flex size-5 shrink-0 items-center justify-center rounded-[3px] border-2 transition-colors",
+                done
+                  ? "border-[var(--btn-line)] bg-primary text-primary-foreground shadow-[1.5px_1.5px_0_var(--hard-shadow)]"
+                  : "border-[var(--line-strong)] bg-card hover:border-primary",
               )}
             >
               {done && <span className="text-[11px] font-bold">✓</span>}
             </button>
           ) : null}
-          <span className="w-12 shrink-0 text-xs font-semibold text-muted-foreground tabular-nums">{epCode(e)}</span>
+          <span className="w-12 shrink-0 font-display text-xs font-extrabold text-muted-foreground tabular-nums">{epCode(e)}</span>
           <button type="button" onClick={() => setOpen(open === e.id ? null : e.id)} className="min-w-0 flex-1 text-left">
-            <div className="truncate text-[13.5px]">{epTitle(e) || <span className="text-muted-foreground">（暂无标题）</span>}</div>
+            <div className="truncate text-[13.5px] font-semibold">{epTitle(e) || <span className="text-muted-foreground">（暂无标题）</span>}</div>
             {e.nameCn && e.name && e.nameCn !== e.name && <div className="truncate text-xs text-muted-foreground">{e.name}</div>}
           </button>
           <span className="w-24 shrink-0 text-right text-xs text-muted-foreground tabular-nums">
@@ -651,14 +787,14 @@ function EpisodesTab({ s, eps, loading }: { s: SubjectDetail; eps: Ep[]; loading
       {loading && <Spinner label="读取全部剧集…" className="py-2" />}
       <div>
         <SectionTitle>本篇 · {main.length} 话</SectionTitle>
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div className="onair-panel overflow-hidden px-2">
           {main.map(row)}
         </div>
       </div>
       {others.length > 0 && (
         <div>
           <SectionTitle>SP / OP / ED</SectionTitle>
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="onair-panel overflow-hidden px-2">
             {others.map(row)}
           </div>
         </div>
@@ -673,17 +809,24 @@ function CharactersGrid({ items, compact }: { items: CharacterItem[]; compact?: 
   return (
     <div className={cn("grid gap-3", compact ? "grid-cols-[repeat(auto-fill,minmax(210px,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(250px,1fr))]")}>
       {items.map((c) => (
-        <div key={c.id} className="flex gap-3 rounded-xl border bg-card p-2.5">
+        <div key={c.id} className="flex gap-3 rounded-[5px] border-2 border-[var(--line)] bg-card p-2.5 shadow-[2px_2px_0_var(--hard-shadow)]">
           <button type="button" onClick={() => nav.character(c.id)} className="shrink-0" aria-label={c.nameCn || c.name}>
-            <Cover images={c.images} width={200} alt="" portrait className="h-[72px] w-[54px] rounded-md" />
+            <Cover images={c.images} width={200} alt="" portrait className="h-[72px] w-[54px] rounded-[4px] border-2 border-[var(--line-strong)]" />
           </button>
           <div className="min-w-0 flex-1 py-0.5">
             <div className="flex items-center gap-1.5">
-              <button type="button" onClick={() => nav.character(c.id)} className="truncate text-[13.5px] font-medium hover:text-primary">
+              <button type="button" onClick={() => nav.character(c.id)} className="truncate font-display text-[13.5px] font-extrabold hover:text-accent-foreground">
                 {c.nameCn || c.name}
               </button>
               {c.role && ROLE_LABELS[c.role] && (
-                <span className={cn("shrink-0 rounded px-1 text-[10px] leading-4", c.role === 1 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")}>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-[2px] border px-1 text-[10px] leading-4 font-bold",
+                    c.role === 1
+                      ? "border-[var(--btn-line)] bg-primary text-primary-foreground"
+                      : "border-[var(--line)] bg-muted text-muted-foreground",
+                  )}
+                >
                   {ROLE_LABELS[c.role]}
                 </span>
               )}
@@ -695,7 +838,7 @@ function CharactersGrid({ items, compact }: { items: CharacterItem[]; compact?: 
                 {c.casts.map((p, i) => (
                   <span key={p.id}>
                     {i > 0 && "、"}
-                    <button type="button" onClick={() => nav.person(p.id)} className="text-foreground/80 hover:text-primary hover:underline">
+                    <button type="button" onClick={() => nav.person(p.id)} className="font-semibold text-foreground/85 hover:text-accent-foreground hover:underline">
                       {p.nameCn || p.name}
                     </button>
                   </span>
@@ -756,7 +899,7 @@ function StaffTab({ staff, entryUid }: { staff: StaffItem[]; entryUid: number })
     <section className="@container space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
-          <h2 className="section-title text-[17px] font-bold">制作团队</h2>
+          <h2 className="section-title text-[15px] font-extrabold">制作团队</h2>
           <span className="text-xs text-muted-foreground tabular-nums" role="status">
             {term ? `匹配 ${rows.length} 项职务` : `${groups.length} 项职务`}
           </span>
@@ -769,7 +912,7 @@ function StaffTab({ staff, entryUid }: { staff: StaffItem[]; entryUid: number })
             onChange={(e) => setQuery(e.target.value)}
             aria-label="搜索制作人员或职务"
             placeholder="搜索姓名或职务"
-            className="h-[32px] w-full rounded-md border bg-card pr-3 pl-9 text-[13px] placeholder:text-muted-foreground hover:border-primary/40"
+            className="h-[34px] w-full rounded-[5px] border-2 border-[var(--input)] bg-card pr-3 pl-9 text-[13px] shadow-[2px_2px_0_var(--hard-shadow)] placeholder:text-muted-foreground hover:border-primary"
           />
         </div>
       </div>
@@ -783,7 +926,7 @@ function StaffTab({ staff, entryUid }: { staff: StaffItem[]; entryUid: number })
       )}
 
       {rows.length > 0 ? (
-        <dl className="divide-y divide-border/70 rounded-lg bg-card px-5 shadow-panel ring-1 ring-border/60">
+        <dl className="divide-y divide-[var(--line)] rounded-[6px] border-2 border-[var(--panel-line)] bg-card px-5 shadow-[4px_4px_0_var(--hard-shadow)]">
           {rows.map((group) => (
             <StaffRow key={group.role} {...group} entryUid={entryUid} term={term} />
           ))}
@@ -822,7 +965,7 @@ function StaffRow({ role, people, entryUid, term }: {
               type="button"
               title={p.nameCn && p.name !== p.nameCn ? p.name : undefined}
               onClick={() => nav.person(p.id)}
-              className="-mx-1.5 max-w-full rounded-sm px-1.5 text-left [overflow-wrap:anywhere] text-foreground/85 transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:text-primary"
+              className="-mx-1.5 max-w-full rounded-[3px] px-1.5 text-left font-medium [overflow-wrap:anywhere] text-foreground/90 transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:text-accent-foreground"
             >
               {p.nameCn || p.name}
               {term && p.nameCn && p.name !== p.nameCn && staffText(p.name).includes(term) && (
@@ -855,18 +998,18 @@ function StaffLead({ role, person }: { role: string; person: StaffItem }) {
       type="button"
       title={person.nameCn && person.nameCn !== person.name ? `${name} · ${person.name}` : name}
       onClick={() => nav.person(person.id)}
-      className="group flex min-w-0 items-center gap-3 rounded-lg bg-card p-3 text-left shadow-panel ring-1 ring-border/60 transition-shadow hover:ring-primary/45"
+      className="group flex min-w-0 items-center gap-3 rounded-[6px] border-2 border-[var(--panel-line)] bg-card p-3 text-left shadow-[3px_3px_0_var(--hard-shadow)] transition-[box-shadow,border-color] hover:border-primary hover:shadow-[5px_5px_0_var(--hard-shadow)]"
     >
       {person.images ? (
-        <Cover images={person.images} portrait width={200} alt="" fallbackIcon={UserRound} className="size-[46px] shrink-0 rounded-md" />
+        <Cover images={person.images} portrait width={200} alt="" fallbackIcon={UserRound} className="size-[46px] shrink-0 rounded-[4px] border-2 border-[var(--line-strong)]" />
       ) : (
-        <span aria-hidden className="grid size-[46px] shrink-0 place-items-center rounded-md bg-accent text-[19px] font-semibold text-accent-foreground">
+        <span aria-hidden className="grid size-[46px] shrink-0 place-items-center rounded-[4px] border-2 border-[var(--btn-line)] bg-primary font-display text-[19px] font-black text-primary-foreground">
           {Array.from(name)[0]}
         </span>
       )}
       <span className="min-w-0">
         <span className="block text-[12px] text-muted-foreground">{role}</span>
-        <span className="mt-0.5 block truncate text-[15px] font-semibold transition-colors group-hover:text-primary">{name}</span>
+        <span className="mt-0.5 block truncate font-display text-[15px] font-extrabold transition-colors group-hover:text-accent-foreground">{name}</span>
       </span>
     </button>
   );
@@ -885,7 +1028,7 @@ function RelationsTab({ home }: { home: SubjectHome }) {
       {groups.map(([rel, list]) => (
         <div key={rel}>
           <SectionTitle>
-            {rel} <span className="ml-1 text-sm font-normal text-muted-foreground">{list.length}</span>
+            {rel} <span className="ml-1 font-display text-sm font-normal">{list.length}</span>
           </SectionTitle>
           <div className="poster-grid">
             {list.map((r) => (
@@ -926,7 +1069,7 @@ function CommentsTab({ home }: { home: SubjectHome }) {
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div>
-        <SectionTitle>吐槽{total ? <span className="ml-1.5 text-sm font-normal text-muted-foreground">{total}</span> : null}</SectionTitle>
+        <SectionTitle>吐槽{total ? <span className="ml-1.5 font-display text-sm font-normal">{total}</span> : null}</SectionTitle>
         {q.isPending ? (
           <Spinner />
         ) : q.error ? (
@@ -951,7 +1094,7 @@ function CommentsTab({ home }: { home: SubjectHome }) {
                 key={r.id}
                 type="button"
                 onClick={() => void openUrl(`https://bgm.tv/blog/${r.id}`)}
-                className="block w-full rounded-xl border bg-card p-3.5 text-left transition-colors hover:border-primary/40"
+                className="block w-full rounded-[6px] border-2 border-[var(--line)] bg-card p-3.5 text-left shadow-[3px_3px_0_var(--hard-shadow)] transition-colors hover:border-primary"
               >
                 <div className="line-clamp-2 text-sm font-medium">{r.title}</div>
                 <div className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-muted-foreground">{r.summary}</div>
@@ -978,8 +1121,8 @@ function CommentRow({
   subjectType: SubjectType;
 }) {
   return (
-    <div className="flex gap-3 border-b py-3.5 last:border-b-0">
-      <img src={resolveCoverSrc(c.user.avatar)} alt="" className="size-8 shrink-0 rounded-full bg-muted object-cover" loading="lazy" />
+    <div className="flex gap-3 border-b border-dashed py-3.5 last:border-b-0">
+      <img src={resolveCoverSrc(c.user.avatar)} alt="" className="size-8 shrink-0 rounded-full border-2 border-[var(--line-strong)] bg-muted object-cover" loading="lazy" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="font-medium">{c.user.name}</span>

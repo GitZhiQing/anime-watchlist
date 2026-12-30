@@ -51,7 +51,7 @@ export function SchedulePage({ active }: { active: boolean }) {
   return (
     <PageScroll>
       <PageHeader
-        title="时间表"
+        title="新番"
         subtitle={cal.data ? `本周放送 · ${filter === "mine" ? "我收藏的 " : "共 "}${total} 部` : "每周放送"}
         actions={
           <>
@@ -68,12 +68,12 @@ export function SchedulePage({ active }: { active: boolean }) {
               />
             )}
             <Segmented
-              ariaLabel="视图"
+              ariaLabel="显示范围"
               size="sm"
               value={view}
               onChange={setView}
               items={[
-                { value: "day", label: "按天" },
+                { value: "day", label: "单日" },
                 { value: "week", label: "整周" },
               ]}
             />
@@ -85,7 +85,7 @@ export function SchedulePage({ active }: { active: boolean }) {
         <ErrorState error={cal.error} onRetry={() => void cal.refetch()} />
       ) : view === "day" ? (
         <>
-          <div className="mb-6 grid grid-cols-7 border-y">
+          <div className="mb-6 grid grid-cols-7 overflow-hidden rounded-[6px] border-2 border-[var(--panel-line)] bg-card shadow-[4px_4px_0_var(--hard-shadow)]">
             {[1, 2, 3, 4, 5, 6, 7].map((wd) => {
               const d = dateOfWeekday(wd);
               const selected = wd === day;
@@ -97,20 +97,25 @@ export function SchedulePage({ active }: { active: boolean }) {
                   onClick={() => setDay(wd)}
                   aria-pressed={selected}
                   className={cn(
-                    "relative flex flex-col items-center py-3 transition-colors",
+                    "relative flex flex-col items-center border-r border-[var(--line)] py-3 transition-colors last:border-r-0",
                     selected
-                      ? "bg-accent/70 text-accent-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:bg-primary"
-                      : "hover:bg-muted",
+                      ? "bg-primary text-primary-foreground"
+                      : "hover:bg-accent/60",
                   )}
                 >
-                  <span className={cn("text-[13px] font-semibold", isToday && !selected && "text-primary")}>
+                  <span
+                    className={cn(
+                      "font-display text-[13px] font-extrabold",
+                      isToday && !selected && "text-accent-foreground",
+                    )}
+                  >
                     {isToday ? "今天" : WEEKDAY_LABELS[wd]}
                   </span>
-                  <span className={cn("mt-1 text-[12px] tabular-nums", !selected && "text-muted-foreground")}>
+                  <span className={cn("mt-1 text-[12px] font-semibold tabular-nums", !selected && "text-muted-foreground")}>
                     {d.getMonth() + 1}/{d.getDate()} · {days[wd]?.length ?? 0} 部
                   </span>
                   {isToday && !selected && (
-                    <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary" />
+                    <span className="absolute top-1.5 right-1.5 size-2 rounded-[1px] border border-[var(--btn-line)] bg-[var(--yellow)]" />
                   )}
                 </button>
               );

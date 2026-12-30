@@ -1,11 +1,12 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { CalendarDays, Compass, LogIn, PlayCircle, RotateCw } from "lucide-react";
+import { CalendarDays, Compass, Heart, LogIn, PlayCircle, RotateCw, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, PageScroll, Section } from "@/components/page";
 import { Cover } from "@/components/subject/Cover";
 import { SubjectContextMenu } from "@/components/subject/SubjectContextMenu";
+import { SUBJECT_ICONS } from "@/components/subject/meta";
 import { useHoverPrefetch } from "@/hooks/useHoverPrefetch";
-import { titleOf, type SubjectCard } from "@/lib/model";
+import { WEEKDAY_LABELS, titleOf, type Interest, type SubjectCard } from "@/lib/model";
 import { usePrefs } from "@/lib/prefs";
 import { Poster, PosterSkeleton } from "@/components/subject/Poster";
 import { CounterCard, ProgressCard, ProgressCardSkeleton } from "@/components/subject/ProgressCard";
@@ -15,7 +16,7 @@ import { useLibraryIndex } from "@/app/library-context";
 import { nav } from "@/app/nav";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { useCalendar, useRefreshMine } from "@/lib/queries";
-import { compactNumber, isoWeekday } from "@/lib/utils";
+import { compactNumber, dayKey, daysBetween, isoWeekday } from "@/lib/utils";
 import { CollectionType } from "@/types/bgm";
 
 const WEEK = ["", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
@@ -62,7 +63,7 @@ function BannerCover({ card, slot, index }: { card: SubjectCard; slot: number; i
         className="banner-cover"
         style={{ "--slot": slot, "--depth": Math.abs(slot), "--order": 5 - index } as CSSProperties}
       >
-        <Cover images={card.images} width={200} alt="" className="size-full rounded-md" />
+        <Cover images={card.images} width={200} alt="" className="size-full rounded-[2px]" />
       </button>
     </SubjectContextMenu>
   );
@@ -102,13 +103,13 @@ function MyHome({ active }: { active: boolean }) {
   return (
     <PageScroll className="pt-2">
       <WatchBanner cards={featured}>
-        <div className="flex items-center gap-2 text-[13px] font-medium text-foreground/75 tabular-nums">
+        <div className="watch-date flex w-fit -rotate-[0.8deg] items-center gap-2 rounded-[3px] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2 py-1 text-[13px] font-bold text-[#1a1004] shadow-[2px_2px_0_var(--hard-shadow)] tabular-nums">
           <CalendarDays className="size-4" />
           {todayText()}
           <Button
             variant="ghost"
             size="icon-xs"
-            className="ml-0.5 hover:bg-foreground/10"
+            className="ml-0.5 text-[#1a1004] hover:bg-black/10"
             title="刷新进度"
             aria-label="刷新进度"
             disabled={refreshing}
@@ -120,12 +121,14 @@ function MyHome({ active }: { active: boolean }) {
             <RotateCw className={refreshing ? "size-3.5 animate-spin" : "size-3.5"} />
           </Button>
         </div>
-        <h1 className="page-title my-2.5 text-[32px] leading-tight font-black tracking-wide">我的追番</h1>
-        <div className="flex items-baseline gap-4 text-[13px] font-medium text-foreground/80 tabular-nums">
+        <h1 className="page-title my-2.5 inline-flex -rotate-[1.2deg] border-2 border-[var(--ink)] bg-[var(--onair-pink)] px-3 pt-1 pb-1.5 text-[30px] leading-tight font-black tracking-tight text-[#16050c] shadow-[4px_4px_0_var(--btn-shadow)]">
+          我的追番
+        </h1>
+        <div className="flex items-baseline gap-4 text-[13px] font-semibold text-foreground/85 tabular-nums">
           {watching.isPending ? "正在读取进度…" : !watching.data ? "暂时无法读取进度" : (
             <>
-              <span>今日更新 <b className="text-[17px] text-primary">{todayCount}</b> 部</span>
-              <span className="border-l border-foreground/20 pl-4 leading-none">还有 <b className="text-[17px] text-foreground">{behindEps}</b> 话待看</span>
+              <span>今日更新 <b className="font-display text-[17px] font-black text-accent-foreground">{todayCount}</b> 部</span>
+              <span className="border-l-2 border-foreground/20 pl-4 leading-none">还有 <b className="font-display text-[17px] font-black text-foreground">{behindEps}</b> 话待看</span>
             </>
           )}
         </div>
@@ -145,7 +148,7 @@ function MyHome({ active }: { active: boolean }) {
         <EmptyState
           icon={PlayCircle}
           title="还没有在看的番"
-          description="在时间表或发现页找到想追的番，标记为「在看」后，这里会告诉你下一话看什么、今天谁更新了。"
+          description="在新番或发现页找到想追的番，把它设为在看后，这里会告诉你下一话看什么、今天谁更新了。"
           action={
             <>
               <Button onClick={() => nav.root("schedule")}>
@@ -172,7 +175,7 @@ function MyHome({ active }: { active: boolean }) {
             </Section>
           )}
           {groups.finished.length > 0 && (
-            <Section title="已追完" count={groups.finished.length} hint="可以移到「看过」并打个分">
+            <Section title="已追完" count={groups.finished.length} hint="可以标为看过并打个分">
               <CardGrid rows={groups.finished} />
             </Section>
           )}
@@ -207,7 +210,6 @@ function CardGrid({ rows }: { rows: ProgressRow[] }) {
 function WishAiring({ enabled }: { enabled: boolean }) {
   const lib = useLibraryIndex();
   const cal = useCalendar(enabled || !!lib);
-  const setStatus = useSetStatus();
   const items = useMemo(() => {
     if (!cal.data || !lib) return [];
     const out = [];
@@ -221,26 +223,133 @@ function WishAiring({ enabled }: { enabled: boolean }) {
   }, [cal.data, lib]);
   if (items.length === 0) return null;
   return (
-    <Section title="想看 · 正在放送" count={items.length} hint="这些在你的想看里，而且正在播">
-      <div className="poster-grid">
+    <Section
+      title="想看 · 正在放送"
+      count={items.length}
+      hint={
+        <>
+          开追后自动进入<span className="font-semibold text-foreground/80">继续观看</span>
+        </>
+      }
+    >
+      <div className={cardGrid}>
         {items.slice(0, 14).map((it) => (
-          <div key={it.subject.id}>
-            <Poster
-              card={it.subject}
-              caption={<span>{compactNumber(it.watchers)} 人在看</span>}
-            />
-            <Button
-              size="xs"
-              variant="secondary"
-              className="mt-1.5 w-full"
-              onClick={() => setStatus(it.subject, CollectionType.Doing, it.interest)}
-            >
-              开始追
-            </Button>
-          </div>
+          <WishAiringCard
+            key={it.subject.id}
+            card={it.subject}
+            watchers={it.watchers}
+            interest={it.interest}
+          />
         ))}
       </div>
     </Section>
+  );
+}
+
+/** 按开播日 + 周更估算已播话数；算不出来时返回 null */
+function airedEpisodes(card: SubjectCard): number | null {
+  if (!card.date || !card.eps) return null;
+  const days = daysBetween(card.date, dayKey());
+  if (days < 0) return 0;
+  return Math.min(card.eps, Math.floor(days / 7) + 1);
+}
+
+/** 想看里正在放送的番：与「继续观看」同一套横向卡片，可直接开追 */
+function WishAiringCard({
+  card,
+  watchers,
+  interest,
+}: {
+  card: SubjectCard;
+  watchers: number;
+  interest: Interest;
+}) {
+  const setStatus = useSetStatus();
+  const hover = useHoverPrefetch(card.id);
+  const [prefs] = usePrefs();
+  const title = titleOf(card);
+  const todayAiring = card.airWeekday === isoWeekday();
+  const weekly = card.airWeekday ? `每${WEEKDAY_LABELS[card.airWeekday]}更新` : "放送中";
+  const aired = airedEpisodes(card);
+  const progressText = !card.eps
+    ? null
+    : aired != null && aired > 0 && aired < card.eps
+      ? `已播 ${aired} / ${card.eps} 话`
+      : `全 ${card.eps} 话`;
+
+  return (
+    <SubjectContextMenu card={card}>
+      <div
+        {...hover}
+        className="group flex min-h-[134px] min-w-0 gap-0 rounded-[6px] border-2 border-[var(--panel-line)] bg-card shadow-[4px_4px_0_var(--hard-shadow)] transition-[box-shadow,border-color] hover:border-primary hover:shadow-[6px_6px_0_var(--hard-shadow)]"
+      >
+        <button
+          type="button"
+          onClick={() => nav.subject(card.id)}
+          aria-label={title}
+          className="relative m-2 mr-0 w-[84px] shrink-0 self-stretch overflow-hidden rounded-[3px] border-2 border-[var(--line-strong)] bg-muted"
+        >
+          <Cover
+            images={card.images}
+            width={200}
+            alt={title}
+            blur={card.nsfw && prefs.blurNsfw}
+            fallbackIcon={SUBJECT_ICONS[card.type]}
+            className="absolute inset-0 size-full"
+            imgClassName="motion-safe:transition-transform motion-safe:group-hover:scale-105"
+          />
+        </button>
+        <div className="flex min-w-0 flex-1 flex-col py-2.5 pr-3 pl-2">
+          <button
+            type="button"
+            onClick={() => nav.subject(card.id)}
+            title={title}
+            className="truncate text-left font-display text-[14.5px] font-extrabold tracking-tight hover:text-accent-foreground"
+          >
+            {title}
+          </button>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] leading-4 text-muted-foreground tabular-nums">
+            {todayAiring ? (
+              <span className="inline-flex items-center gap-1 font-bold text-accent-foreground">
+                <span className="size-[5px] rounded-[1px] bg-current" />
+                今日更新
+              </span>
+            ) : (
+              <span className="font-semibold">{weekly}</span>
+            )}
+            {progressText && (
+              <>
+                <span className="opacity-40">·</span>
+                <span className="font-semibold">{progressText}</span>
+              </>
+            )}
+            {card.score ? (
+              <>
+                <span className="opacity-40">·</span>
+                <span className="inline-flex items-center gap-0.5 font-bold text-foreground/85">
+                  <Star className="size-3 fill-star text-star" />
+                  {card.score.toFixed(1)}
+                </span>
+              </>
+            ) : null}
+          </div>
+          <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+            <span className="inline-flex min-w-0 items-center gap-1 text-[12px] font-semibold whitespace-nowrap text-muted-foreground">
+              <Heart className="size-3.5 shrink-0 fill-current text-st-wish" />
+              <span className="truncate">想看 · {compactNumber(watchers)} 人在看</span>
+            </span>
+            <Button
+              size="sm"
+              className="h-[31px] shrink-0 border-2 px-2.5 font-extrabold"
+              onClick={() => setStatus(card, CollectionType.Doing, interest)}
+            >
+              <PlayCircle className="size-3.5" />
+              开始追
+            </Button>
+          </div>
+        </div>
+      </div>
+    </SubjectContextMenu>
   );
 }
 
@@ -251,13 +360,15 @@ function GuestHome({ active }: { active: boolean }) {
   return (
     <PageScroll className="pt-2">
       <WatchBanner cards={list.map((item) => item.subject)}>
-        <h1 className="page-title text-[27px] font-black tracking-wide">追番计划</h1>
-        <p className="mt-1 text-[13px] text-foreground/80">登录后，接着上一话看下去。</p>
+        <h1 className="page-title inline-flex -rotate-[1.2deg] border-2 border-[var(--ink)] bg-[var(--onair-pink)] px-3 pt-1 pb-1.5 text-[28px] leading-tight font-black tracking-tight text-[#16050c] shadow-[4px_4px_0_var(--btn-shadow)]">
+          追番计划
+        </h1>
+        <p className="mt-2 text-[13px] font-semibold text-foreground/85">登录后，接着上一话看下去。</p>
         <div className="mt-4 flex gap-2">
           <Button onClick={() => nav.root("settings")}>
             <LogIn className="size-4" />登录 Bangumi
           </Button>
-          <Button variant="ghost" className="hover:bg-foreground/10" onClick={() => nav.root("discover")}>
+          <Button variant="ghost" className="hover:bg-accent" onClick={() => nav.root("discover")}>
             先随便逛逛
           </Button>
         </div>

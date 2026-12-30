@@ -357,7 +357,7 @@ export function saveInterest(
         writeInterest(qc, username, card, reverted, false);
       }
       if (!(e instanceof AuthExpiredError)) {
-        toast.error(`「${card.nameCn || card.name}」保存失败`, {
+        toast.error(`《${card.nameCn || card.name}》保存失败`, {
           description: errMsg(e),
           action: { label: "重试", onClick: () => void saveInterest(qc, username, card, patch) },
         });
@@ -447,7 +447,7 @@ export function markEpisodes(
         );
       }
       if (!(e instanceof AuthExpiredError)) {
-        toast.error(`「${card.nameCn || card.name}」进度同步失败`, {
+        toast.error(`《${card.nameCn || card.name}》进度同步失败`, {
           description: errMsg(e),
           action: { label: "重试", onClick: () => void markEpisodes(qc, username, card, ids, status) },
         });

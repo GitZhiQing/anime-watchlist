@@ -36,8 +36,8 @@ export function ThemedToaster() {
       duration={4500}
       toastOptions={{
         classNames: {
-          toast: "!w-[340px] !rounded-xl !border-border !bg-popover !text-[13px] !text-popover-foreground !shadow-lg",
-          actionButton: "!bg-primary !text-primary-foreground !font-medium",
+          toast: "onair-toast",
+          actionButton: "onair-toast-action",
         },
       }}
     />
