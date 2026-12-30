@@ -58,23 +58,28 @@ git status -sb                        # ## main...origin/main 后无 [ahead N]
 git log --oneline origin/main..HEAD   # 空输出 = 无未推送提交
 ```
 
-有未推送提交先 `git push`。tag 打在本地提交上，未推送的提交不会进 CI 构建，也不会进自动生成的 release notes。
+有未推送提交先 `git push`。tag 打在本地提交上，未推送的提交不会进 CI 构建；发版脚本会把当前分支与 tag 一并推送到 `origin`，notes 文件必须在 tag 所指提交内。发版要求工作区干净（有未提交改动会被脚本拦截）。
 
 ```bash
 npm run release minor     # 一步到位：bump + 提交 + 打 tag + 推送
 # 或已用 bump 更新过版本：
-npm run release 1.3.0      # 版本已一致，脚本只打 tag + 推送
+node scripts/release.mjs check v1.3.0   # 可选：先本地校验 5 处版本号与 release notes 格式
+npm run release 1.3.0      # 版本已一致，脚本只校验 + 打 tag + 推送
 ```
 
-- **CI 触发条件**：`.github/workflows/release.yml` 只在推送 `v*` tag 时触发（`on: push: tags: v*`）。**推 `main` 分支不会触发**。
-- CI 在 `windows-latest`：安装依赖 → `npm run tauri build` → 打包便携 zip → `gh release create` 发布。
+- **CI 触发条件**：`.github/workflows/release.yml` 只在推送 `v*` tag 时触发（`on: push: tags: v*`）。**推 `main` 分支不会触发**；`.github/workflows/verify.yml` 另在 PR 和 main push 时运行验证。
+- **Release 流水线**：
+  1. `validate`（ubuntu）：`node scripts/release.mjs check <tag>` 校验 tag、5 处版本号与 notes 格式/附件名/compare 链接
+  2. `verify`：调用 `verify.yml`，前端 `npm run build` + `npm run test:release`；Rust `cargo fmt --check`、`clippy -D warnings`、`cargo test`
+  3. `build`（windows-latest）：`npm run tauri build` → `scripts/package-windows.ps1` 打包便携 zip 并生成 `SHA256SUMS.txt` → 上传 `windows-release-assets` artifact
+  4. `publish`（ubuntu）：下载 artifact → `sha256sum -c` 校验 → 先创建/更新 draft Release 并上传附件 → 转正式版（`--latest`）并确认 `isDraft=false`；若该 Release 已正式发布则拒绝覆盖
 
 ### 验证
 
 ```bash
 gh run list --workflow release.yml     # 查看触发与状态
 gh run watch <run-id>                  # 等待完成
-gh release view v1.3.0                 # 确认 Release 已发布
+gh release view v1.3.0 --json isDraft,assets,url   # 确认已正式发布且含 zip 与 SHA256SUMS.txt
 ```
 
 ## AI 决策树
@@ -91,6 +96,6 @@ gh release view v1.3.0                 # 确认 Release 已发布
 
 ## 相关文件
 
-- 脚本：`scripts/release.mjs`
-- CI：`.github/workflows/release.yml`
+- 脚本：`scripts/release.mjs`（含 `check` 模式）、`scripts/release.test.mjs`、`scripts/package-windows.ps1`、`scripts/build-frontend.mjs`
+- CI：`.github/workflows/release.yml`、`.github/workflows/verify.yml`
 - 版本号权威源：`package.json`

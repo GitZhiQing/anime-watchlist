@@ -13,6 +13,7 @@
     "tauri": "node scripts/tauri.mjs",
     "bump": "node scripts/release.mjs update",
     "release": "node scripts/release.mjs",
+    "test:release": "node --test scripts/release.test.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {

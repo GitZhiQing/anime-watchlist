@@ -31,8 +31,8 @@ anime-watchlist/
 │                   # hooks/、pages/（追番/新番/找番/配置/关于）、types/
 ├── src-tauri/      # Tauri 2 壳：Rust 入口与 OAuth 回调服务器、ACL 权限、打包配置
 ├── docs/           # 本文档目录
-├── scripts/        # 构建/发布/快捷方式脚本（build-frontend、tauri、make-shortcut、release）
-└── .github/workflows/release.yml   # 推送 v* tag 时 CI 构建并发布
+├── scripts/        # 构建/发布/打包/快捷方式脚本（build-frontend、tauri、make-shortcut、package-windows、release）
+└── .github/workflows/   # release.yml（v* tag 发布流水线）+ verify.yml（PR/main 与发布前验证）
 ```
 
 ---
@@ -145,24 +145,30 @@ npm run release <bump>   # 发布：更新（如需）+ 提交 + 打 tag + 推�
 `<bump>` 取值：`patch`（1.0.0→1.0.1）、`minor`（1.0.0→1.1.0）、`major`（1.0.0→2.0.0），或直接指定如 `1.2.3`。
 
 脚本（`scripts/release.mjs`）：
+- `check` 模式（`node scripts/release.mjs check vX.Y.Z`，CI validate 调用）：校验 tag 格式、5 处版本号一致与 release notes 格式（开头摘要、允许章节、附件名 `anime-watchlist_vX.Y.Z.zip`、compare 链接、无 TODO/草稿标记），零副作用。
 - `update` 模式（`npm run bump`）：读 `package.json` 当前版本 → 同步 5 处版本文件（`package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.lock`、`src/lib/bgm.ts`）→ 提交 `chore: bump version to vX.Y.Z`，止步于此（不打 tag 不推送）。
-- 发布模式（`npm run release`）：上述步骤 + `git tag vX.Y.Z` → `git push && git push --tags`。版本号已一致时仅打 tag + 推送（用于先 `bump` 后的发布 / 重打标签）。
+- 发布模式（`npm run release`）：校验 notes 与工作区干净 → 上述步骤（如需 bump）+ `git tag vX.Y.Z` → `git push origin <当前分支>` + `git push origin vX.Y.Z`。版本号已一致时校验后仅打 tag 并推送（用于先 `bump` 后的发布）。
+- 单测：`npm run test:release`（`node --test scripts/release.test.mjs`，覆盖版本解析、版本号同步、notes 校验、`checkRelease`）。
 
 ### 5.3 CI/CD 自动构建
 
-推送 `v*` 标签后，`.github/workflows/release.yml` 在 `windows-latest` 上自动执行：
+`.github/workflows/verify.yml` 在 PR 与 push `main` 时（以及发布流水线通过 `workflow_call` 调用）执行：
 
-| 步骤 | 说明 |
+| 任务 | 说明 |
 |---|---|
-| Checkout | `actions/checkout@v5`，`fetch-depth: 0`（完整历史，确保 release notes 能取到上一个 tag 至当前的全部提交） |
-| Node.js | `actions/setup-node@v5`，版本来自 `.nvmrc`（24） |
-| Rust | `actions-rust-lang/setup-rust-toolchain@v1` |
-| 安装依赖 | `npm ci` |
-| Tauri 构建 | `npm run tauri build` |
-| 打包便携版 | 将 `anime-watchlist.exe` + `dist/` 打成 zip |
-| 发布 | `gh release create`，自动生成 release notes（列出自上一 tag 以来的提交），上传便携 zip |
+| 前端（ubuntu） | `npm ci` → `npm run test:release` → `npm run build`（`tsc && vite build`） |
+| Rust（windows） | `cargo fmt --all -- --check` → `cargo clippy --all-targets -- -D warnings` → `cargo test` |
 
-> Release notes 注意：tag-push 触发的 workflow 运行的是**该 tag 指向 commit 上的 workflow 文件**，因此若发版后修改了 `release.yml`，需在新 tag 上才能生效（不能仅重打旧 tag）。
+推送 `v*` 标签后，`.github/workflows/release.yml` 执行：
+
+| 任务 | 说明 |
+|---|---|
+| `validate`（ubuntu） | `node scripts/release.mjs check <tag>`：校验 tag、5 处版本号与 release notes（秒级，失败不进入构建） |
+| `verify` | 调用 `verify.yml` 完成前端与 Rust 验证 |
+| `build`（windows-latest） | `npm ci` → `npm run tauri build` → `scripts/package-windows.ps1 -Tag <tag>` 打包便携 zip（含 exe、`dist/`、LICENSE、使用说明）并生成 `SHA256SUMS.txt` → 上传 artifact |
+| `publish`（ubuntu） | 下载 artifact → `sha256sum -c SHA256SUMS.txt` 校验 → 创建/更新 draft Release 并上传附件 → 转正式并确认 `isDraft=false`；已正式发布的版本拒绝覆盖 |
+
+> Release notes 注意：tag-push 触发的 workflow 运行的是**该 tag 指向 commit 上的 workflow 文件**，因此若发版后修改了 `release.yml`，需在新 tag 上才能生效（不能仅重打旧 tag）。`build-frontend.mjs` 复制前会清空 `src-tauri/dist`，避免旧构建的带 hash 资源残留进便携包。
 
 完整流水线：`npm run release <bump>` → 推送标签 → Actions 自动构建 → GitHub Release 页面出现便携 zip 产物。
 

@@ -6,17 +6,47 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  build-and-release:
-    runs-on: windows-latest
-
+  validate:
+    name: Validate release metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Check tag, versions and release notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: node scripts/release.mjs check "$RELEASE_TAG"
+
+  verify:
+    name: Verify
+    uses: ./.github/workflows/verify.yml
+
+  build:
+    name: Build Windows portable
+    needs: [validate, verify]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -26,6 +56,8 @@ jobs:
 
       - name: Setup Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache-workspaces: src-tauri -> target
 
       - name: Install frontend dependencies
         run: npm ci
@@ -35,27 +67,77 @@ jobs:
 
       - name: Package portable
         shell: pwsh
-        run: |
-          $name = "anime-watchlist_${{ github.ref_name }}"
-          New-Item -ItemType Directory -Path $name -Force
-          Copy-Item "src-tauri\target\release\anime-watchlist.exe" $name
-          Copy-Item "src-tauri\dist" "$name\dist" -Recurse
-          Compress-Archive -Path $name -DestinationPath "$name.zip"
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: ./scripts/package-windows.ps1 -Tag $env:RELEASE_TAG
 
-      - name: Publish GitHub Release
-        shell: pwsh
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release-assets
+          path: release-artifacts/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release-assets
+          path: release-assets
+
+      - name: Verify checksums
+        working-directory: release-assets
+        run: sha256sum -c SHA256SUMS.txt
+
+      - name: Publish Release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
-          $zip = "anime-watchlist_$tag.zip"
-          $repo = "${{ github.repository }}"
+          set -euo pipefail
+          notes="docs/release-notes/${RELEASE_TAG}.md"
+          if [ ! -f "$notes" ]; then
+            echo "::error::Missing release notes: $notes"
+            exit 1
+          fi
 
-          # Release notes 一律使用发版前写好的 docs/release-notes/v<tag>.md（随代码入库），
-          # 不再自动生成——本地 release.mjs 已在打 tag 前强制检查，此处兜底拦截
-          $notesFile = "docs/release-notes/$tag.md"
-          if (-not (Test-Path $notesFile)) {
-            throw "缺少 release notes 文件：$notesFile（发版前须先按 commit 历史撰写并入库）"
-          }
+          existing_state="none"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            is_draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')"
+            if [ "$is_draft" != "true" ]; then
+              echo "::error::Release $RELEASE_TAG is already published; refusing to modify it."
+              exit 1
+            fi
+            existing_state="draft"
+          fi
 
-          gh release create $tag $zip --repo $repo --title "$tag" --notes-file $notesFile
+          if [ "$existing_state" = "draft" ]; then
+            gh release edit "$RELEASE_TAG" --notes-file "$notes"
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "$RELEASE_TAG" --notes-file "$notes"
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          fi
+
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          draft_state="$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')"
+          if [ "$draft_state" != "false" ]; then
+            echo "::error::Release $RELEASE_TAG is still a draft after publishing."
+            exit 1
+          fi
+          gh release view "$RELEASE_TAG" --json url --jq '.url'

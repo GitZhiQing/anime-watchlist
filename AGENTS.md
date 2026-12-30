@@ -9,6 +9,7 @@ npm install              # 安装依赖
 npm run tauri dev        # 开发（Vite HMR + Tauri 窗口）
 npm run tauri build      # 生产构建（便携 exe；bundle.active=false 不产 NSIS/MSI 安装包）；成功后自动在桌面生成/覆盖快捷方式 追番计划.lnk（scripts/tauri.mjs 转发包装 + make-shortcut.mjs，指向 target/release 产物；CI 环境自动跳过；dev 等其余子命令行为不变）
 npx tsc --noEmit         # 仅类型检查
+npm run test:release     # 发布脚本单测（版本号同步 / notes 格式 / check 校验）
 npm run bump minor       # 仅更新版本并提交（不打 tag 不推送）
 npm run release patch    # 发布（更新 + 提交 + 打 tag + 推送，触发 CI）
 ```
@@ -68,7 +69,7 @@ src-tauri/
 - **视觉语言**：暗色为深蓝灰底（非纯黑），Bangumi 粉为品牌色；收藏状态固定语义色（想看 sky / 在看 粉 / 看过 emerald / 搁置 amber / 抛弃 zinc，`STATUS_VISUAL`）；状态名随条目类型变化（想看/想读/想玩/想听，`statusLabel`）；海报 5:7，方形/横版图自动 contain + 同图模糊垫底；人物头像 `portrait` 裁顶保脸
 - **手指光标**：`globals.css` 全局规则统一给可点击元素（button、a[href]、复选/开关所在 label、role=tab/radio/switch/menuitem 等）设 `cursor: pointer`，禁用态 `not-allowed`；shadcn 菜单项已从 `cursor-default` 改为 `cursor-pointer`。新增「非 button 却可点」的元素请用 `<button>` 或加 role，**勿手写 cursor-pointer、勿用 div+onClick**
 - **侧边栏**（`Sidebar.tsx`）：收起 64 / 展开 212（**px 写死**：根字号 14px，Tailwind rem 档位会缩成 0.875 倍，曾使收起宽度只有 56px、图标偏右）。收起态每行 `justify-center` 居中（不靠左内边距推算）；展开态左对齐，图标列与收起中线一致；**不做过渡动画**（用户明确要求，勿加宽度动画/滑动指示器/淡入淡出）。选中项为底块 + 图标品牌色（**无左缘短线**，用户明确去掉），在详情页时底块减弱；导航图标：追番 PlayCircle / 时间表 CalendarDays / 发现 Compass / 收藏 Bookmark / 统计 ChartPie；收起时每项右侧提示名称与快捷键。**没有单独的「设置」导航项**：展开时底部账号卡 = 头像 + 昵称 + 右侧齿轮，整体一个按钮进入设置页；收起时只显示头像，点头像进入设置。收起态点 logo 展开、展开态悬停顶部出现收起按钮，Ctrl+B 切换
-- **应用图标**：粉色渐变圆角底 + 白色电视 + 播放键 + 进度条；源码 `design/icon/icon-source.cjs`（完整版 + ≤24px 小尺寸专用版），`npm run icons` 重新生成 `src-tauri/icons/*`、`public/logo.svg|png`、`public/logo-small.png`（侧边栏用）。ico 的 16/20/24 层是小尺寸专用版，勿用 `tauri icon` 单独覆盖
+- **应用图标**：放送漫画 ON AIR 简化标——荧光粉圆角块 + 奶油白电视 + 墨线天线与播放键，无外圈白色描边、星标或进度条（任务栏小尺寸优先）；与侧边栏 / 设置页 `OnAirMark` 同一套图形。源码 `design/icon/icon-source.cjs`（完整版 + ≤24px 小尺寸专用版），`npm run icons` 重新生成 `src-tauri/icons/*`、`public/logo.svg|png`、`public/logo-small.png`。ico 的 16/20/24 层是小尺寸专用版，勿用 `tauri icon` 单独覆盖；`build.rs` 监听 `icons` 目录，重生成后 `tauri build` 会自动重嵌 exe 图标
 - **快捷键**：Ctrl+K 或 / 搜索面板（本地收藏即时匹配 + Bangumi 远程联想 + 跳转）；Ctrl+1–5 切页；Ctrl+B 收起/展开侧边栏；Alt+←/→、鼠标侧键前进后退；Backspace 后退；Esc 仅在详情页关闭返回
 - **界面核验**：开发期改 `src/app/dev-start.ts` 指定启动路由，HMR 重载后用 `PrintWindow` 离屏截图——**不要用模拟鼠标键盘的方式操作用户桌面**
 
@@ -112,13 +113,14 @@ src-tauri/
   已用 `npm run bump` 更新过 → 直接 `npm run release X.Y.Z`（脚本只打 tag + 推送）。
 
 **发版前置检查（三步，缺一不可）**：
-1. **写 release notes**：按 commit 历史（`git log <上一tag>..HEAD --oneline`）撰写 `docs/release-notes/vX.Y.Z.md` 并**提交入库**——开头一句定位 + 「✨ 新功能 / 🛠 修复与改进」分节列点（用户视角，只列可感知变化，不逐条贴 commit）+ 「📥 使用方式」固定段 + 末尾 compare 链接，格式参考 `docs/release-notes/v2.0.0.md`。`scripts/release.mjs` 打 tag 前强制校验该文件存在且已提交（2026-10-13 起生效）。
-2. **确认本地提交已全部推送**：`git fetch` 后 `git status -sb` 应无 ahead，有未推送提交先 `git push`。tag 打在本地提交上，未推送的提交不会进 CI 构建，notes 文件也必须在 tag 所指提交内。
+1. **写 release notes**：按 commit 历史（`git log <上一tag>..HEAD --oneline`）撰写 `docs/release-notes/vX.Y.Z.md` 并**提交入库**——开头一句定位 + 「✨ 新功能 / 🛠 修复与改进」分节列点（用户视角，只列可感知变化，不逐条贴 commit）+ 「📥 使用方式」固定段（须含附件名 `anime-watchlist_vX.Y.Z.zip`）+ 末尾 compare 链接（`...vX.Y.Z`），格式参考 `docs/release-notes/v2.3.0.md`。`scripts/release.mjs` 打 tag 前强制校验该文件存在、格式正确且已提交；CI `validate` 用同一套校验（`node scripts/release.mjs check vX.Y.Z`）。
+2. **确认工作区与分支状态**：`git fetch && git status -sb`，发版要求工作区干净；发布脚本会把当前分支与 tag 推送到 `origin`，notes 文件必须在 tag 所指提交内。
 3. 然后才 `npm run release <版本>`。
 
-**CI 触发**：`.github/workflows/release.yml` 仅在推送 `v*` tag 时触发（`on: push: tags: v*`），推 `main` 不会触发。**发布 = 打 tag 推送，不是推 main。**
+**CI 触发**：`.github/workflows/release.yml` 仅在推送 `v*` tag 时触发（`on: push: tags: v*`），推 `main` 不会触发；`.github/workflows/verify.yml` 另在 PR 与 main push 时执行验证。**发布 = 打 tag 推送，不是推 main。**
 
-CI 在 `windows-latest`：安装依赖 → `npm run tauri build` → 打包便携 zip → `gh release create --notes-file docs/release-notes/v<tag>.md` 上传（**release notes 不再自动生成**，直接用入库的手写文件；文件缺失时 CI 发布步骤兜底报错）。
+Release 流水线（`.github/workflows/release.yml`）：
+`validate`（ubuntu，`node scripts/release.mjs check <tag>` 校验 5 处版本号与 notes 格式）→ `verify`（调用 `verify.yml`：前端 `npm run build` + `npm run test:release`，Rust `cargo fmt --check` / `clippy -D warnings` / `cargo test`）→ `build`（windows-latest：`npm run tauri build` → `scripts/package-windows.ps1` 打包便携 zip 并生成 `SHA256SUMS.txt` → 上传 artifact）→ `publish`（ubuntu：下载 artifact、`sha256sum -c` 校验 → draft-first 创建/更新 Release 后转正式并校验 `isDraft=false`；已正式发布则拒绝覆盖）。**release notes 不再自动生成**，直接使用入库的 `docs/release-notes/v<tag>.md`（`validate` 与 `publish` 均会拦截缺失）。
 
 详情见 `docs/dev/release.md`。
 
