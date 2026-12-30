@@ -1,22 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="mintF" x2=".25" y2="1">
-      <stop stop-color="#bbfff0"/>
-      <stop offset=".63" stop-color="#60f5cf"/>
-      <stop offset="1" stop-color="#27d4cf"/>
-    </linearGradient>
-    <path id="catF" d="M56 214 74 90Q79 56 108 75L198 133Q256 122 314 133L404 75Q433 56 438 90L456 214C483 253 494 316 470 360C443 411 374 437 256 437S69 411 42 360C18 316 29 253 56 214Z"/>
-    <path id="starF" d="M423 36Q435 36 438 57Q444 89 477 96Q510 105 477 116Q444 124 438 155Q423 196 408 155Q402 124 369 116Q336 105 369 96Q402 89 408 57Q411 36 423 36Z"/>
-  </defs>
-  <g transform="rotate(-6 256 256)" fill="#14192e" stroke-linejoin="round" stroke-linecap="round">
-    <use href="#catF" stroke="#f5ffff" stroke-width="39"/>
-    <use href="#catF" fill="url(#mintF)" stroke="#14192e" stroke-width="21"/>
-    <path d="M41 313C56 389 157 398 256 398S456 389 471 313C465 397 366 425 256 425S47 397 41 313Z" fill="#079ea9" opacity=".48"/>
-    <path d="M108 126 155 155 100 181Z" fill="#14192e" stroke="#14192e" stroke-width="10"/>
-    <path d="M129 237Q129 217 148 226L219 266Q237 276 219 287L148 327Q129 336 129 316Z"/>
-    <path d="M376 241 308 276 376 311" fill="none" stroke="#14192e" stroke-width="34"/>
-    <path d="M216 330Q229 356 256 331Q283 356 296 330" fill="none" stroke="#14192e" stroke-width="15"/>
-    <path d="M85 309 104 300M403 312 422 303" stroke="#fff" stroke-width="13"/>
+  <g transform="rotate(-3 256 256)">
+    <rect x="48" y="48" width="416" height="416" rx="92" fill="#ff3d8b" stroke="#15141b" stroke-width="32" stroke-linejoin="round"/>
+    <path d="M256 201 214 155M256 201 298 155" fill="none" stroke="#15141b" stroke-width="28" stroke-linecap="round"/>
+    <rect x="120" y="192" width="272" height="182" rx="40" fill="#fff6ea" stroke="#15141b" stroke-width="30"/>
+    <path d="M228 236 228 320 303 278Z" fill="#15141b" stroke="#15141b" stroke-width="14" stroke-linejoin="round"/>
   </g>
-  <use href="#starF" fill="#ffeb77" stroke="#14192e" stroke-width="14"/>
 </svg>
