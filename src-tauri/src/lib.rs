@@ -115,6 +115,7 @@ const FAIL_HTML: &str = r#"<!doctype html>
 /// - fixed=true：仅试 7359（先 ::1 后 127.0.0.1），皆失败返回 Err（JS 回退手动）。
 /// - fixed=false（默认）：从 7359 起逐个试到 7369，每个端口先 ::1 后 127.0.0.1，
 ///   首个成功即返回 (Server, port)。全部失败返回 Err。
+///
 /// 返回的 port 会回传 JS，用于构造与之匹配的动态 redirect_uri。
 fn bind_server(fixed: bool) -> Result<(tiny_http::Server, u16), String> {
     let ports: Vec<u16> = if fixed {
@@ -175,9 +176,7 @@ async fn start_oauth_server(
     let stop = Arc::new(AtomicBool::new(false));
     {
         let mut guard = state.lock().map_err(|e| format!("状态锁中毒: {}", e))?;
-        *guard = Some(OauthServer {
-            stop: stop.clone(),
-        });
+        *guard = Some(OauthServer { stop: stop.clone() });
     }
 
     // 设置一个总超时，避免永久阻塞（120s）
@@ -205,12 +204,13 @@ async fn start_oauth_server(
                     let url = request.url().to_string();
                     // 仅接受 /callback 开头的请求；其他路径（探测/误访）回失败页并继续等。
                     if !url.starts_with("/callback") {
-                        let response = tiny_http::Response::from_string(FAIL_HTML)
-                            .with_header(tiny_http::Header::from_bytes(
+                        let response = tiny_http::Response::from_string(FAIL_HTML).with_header(
+                            tiny_http::Header::from_bytes(
                                 b"content-type",
                                 b"text/html; charset=utf-8",
                             )
-                            .unwrap());
+                            .unwrap(),
+                        );
                         let _ = request.respond(response);
                         continue;
                     }
@@ -222,23 +222,19 @@ async fn start_oauth_server(
                     } else {
                         FAIL_HTML.to_string()
                     };
-                    let response = tiny_http::Response::from_string(html)
-                        .with_header(tiny_http::Header::from_bytes(
-                            b"content-type",
-                            b"text/html; charset=utf-8",
-                        )
-                        .unwrap());
+                    let response = tiny_http::Response::from_string(html).with_header(
+                        tiny_http::Header::from_bytes(b"content-type", b"text/html; charset=utf-8")
+                            .unwrap(),
+                    );
                     let _ = request.respond(response);
                     // 注意：成功发送不依赖 stop 标志，保证并发取消不丢失有效 code。
-                    let result = code.ok_or_else(|| "回调中未包含 code".to_string()).and_then(
-                        |c| {
-                            Ok(CallbackResult {
-                                code: c,
-                                state: state_val,
-                                port: port_for_thread,
-                            })
-                        },
-                    );
+                    let result = code
+                        .ok_or_else(|| "回调中未包含 code".to_string())
+                        .map(|c| CallbackResult {
+                            code: c,
+                            state: state_val,
+                            port: port_for_thread,
+                        });
                     let _ = tx.send(result);
                     break;
                 }
@@ -253,9 +249,7 @@ async fn start_oauth_server(
     });
 
     // (4) 阻塞等待结果。
-    let result = rx
-        .recv()
-        .map_err(|e| format!("内部通信失败: {}", e))?;
+    let result = rx.recv().map_err(|e| format!("内部通信失败: {}", e))?;
 
     // (5) 退出前清理 state（仅当仍是自己的句柄，防御并发新 start 已替换它）。
     if let Ok(mut guard) = state.lock() {
@@ -306,10 +300,9 @@ fn percent_decode(input: &str) -> String {
             out.push(b' ');
             i += 1;
         } else if b == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(
-                std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or(""),
-                16,
-            ) {
+            if let Ok(byte) =
+                u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or(""), 16)
+            {
                 out.push(byte);
                 i += 3;
                 continue;
@@ -393,7 +386,9 @@ fn not_found() -> tauri::http::Response<Vec<u8>> {
 
 /// 缓存淘汰：总量超上限时按 mtime 从旧到新删除至低水位（启动时后台执行一次）
 fn prune_cover_cache(app: &tauri::AppHandle) {
-    let Some(dir) = cover_cache_dir(app) else { return };
+    let Some(dir) = cover_cache_dir(app) else {
+        return;
+    };
     let Ok(read_dir) = std::fs::read_dir(&dir) else {
         return;
     };
@@ -431,9 +426,7 @@ async fn handle_cover(
         return not_found();
     };
     // 仅放行 lain.bgm.tv（防 SSRF）
-    if !(url.starts_with("https://lain.bgm.tv/")
-        || url.starts_with("http://lain.bgm.tv/"))
-    {
+    if !(url.starts_with("https://lain.bgm.tv/") || url.starts_with("http://lain.bgm.tv/")) {
         return not_found();
     }
     let ext = ext_of(&url);
@@ -502,7 +495,7 @@ pub fn run() {
             let app = ctx.app_handle().clone();
             tauri::async_runtime::spawn(async move {
                 let response = handle_cover(app, request).await;
-                let _ = responder.respond(response);
+                responder.respond(response);
             });
         })
         .invoke_handler(tauri::generate_handler![

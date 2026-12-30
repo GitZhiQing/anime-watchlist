@@ -159,7 +159,10 @@ pub struct ApiResponse {
 pub async fn api_request(net: State<'_, NetState>, req: ApiRequest) -> Result<ApiResponse, String> {
     let url = reqwest::Url::parse(&req.url).map_err(|e| format!("URL 无效：{e}"))?;
     if !host_allowed(&url) {
-        return Err(format!("不允许访问的地址：{}", url.host_str().unwrap_or("")));
+        return Err(format!(
+            "不允许访问的地址：{}",
+            url.host_str().unwrap_or("")
+        ));
     }
     let method = reqwest::Method::from_bytes(req.method.to_uppercase().as_bytes())
         .map_err(|_| format!("不支持的请求方法：{}", req.method))?;
@@ -170,7 +173,8 @@ pub async fn api_request(net: State<'_, NetState>, req: ApiRequest) -> Result<Ap
         if v.is_empty() {
             continue;
         }
-        if let (Ok(name), Ok(value)) = (HeaderName::try_from(k.as_str()), HeaderValue::try_from(v)) {
+        if let (Ok(name), Ok(value)) = (HeaderName::try_from(k.as_str()), HeaderValue::try_from(v))
+        {
             headers.insert(name, value);
         }
     }
@@ -185,7 +189,10 @@ pub async fn api_request(net: State<'_, NetState>, req: ApiRequest) -> Result<Ap
     }
 
     #[cfg(debug_assertions)]
-    let (t0, label) = (std::time::Instant::now(), format!("{} {}", req.method, req.url));
+    let (t0, label) = (
+        std::time::Instant::now(),
+        format!("{} {}", req.method, req.url),
+    );
     let work = async move {
         let res = builder.send().await.map_err(describe)?;
         let status = res.status().as_u16();
